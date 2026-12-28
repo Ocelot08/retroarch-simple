@@ -143,6 +143,11 @@ static int action_cancel_core_content(const char *path,
    if (string_is_equal(menu_label, MENU_ENUM_LABEL_DEFERRED_CORE_UPDATER_LIST_STR))
       return action_cancel_pop_default(path, label, type, idx);
 
+   /* So is the system files list: the Simple layout opens it from
+    * Downloads, with no 'Online Updater' under it */
+   if (string_is_equal(menu_label, MENU_ENUM_LABEL_DEFERRED_CORE_SYSTEM_FILES_LIST_STR))
+      return action_cancel_pop_default(path, label, type, idx);
+
    if (string_is_equal(menu_label, MENU_ENUM_LABEL_DEFERRED_CORE_CONTENT_DIRS_LIST_STR))
       menu_entries_flush_stack(MENU_ENUM_LABEL_ONLINE_UPDATER_STR, 0);
    else if (string_is_equal(menu_label, MENU_ENUM_LABEL_DOWNLOAD_CORE_CONTENT_DIRS_STR))
@@ -165,8 +170,6 @@ static int action_cancel_core_content(const char *path,
             MENU_SETTING_ACTION, 0, 0);
 #endif
    }
-   else if (string_is_equal(menu_label, MENU_ENUM_LABEL_DEFERRED_CORE_SYSTEM_FILES_LIST_STR))
-      menu_entries_flush_stack(MENU_ENUM_LABEL_ONLINE_UPDATER_STR, 0);
    else
       menu_entries_flush_stack(MENU_ENUM_LABEL_ADD_CONTENT_LIST_STR, 0);
 

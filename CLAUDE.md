@@ -9,6 +9,7 @@ plainly named lists (`menu/menu_displaylist.c`, `menu/cbs/menu_cbs_ok.c`).
 
 Read these before changing anything:
 
+- `STATUS.md`: where the redesign stands now. Start here.
 - `docs/menu-redesign/README.md`: what is built, test builds, rollback.
 - `docs/menu-redesign/next.md`: what is not built, open questions, and
   what has not been tested on a phone.
@@ -97,6 +98,8 @@ into WSL with `usbipd-win` and use Linux `adb`.
   builds log pages, rows and taps to logcat under `RASimple`.
 
 ## State, 29 Nov 2026
+
+Newer: `STATUS.md`.
 
 Built and pushed: the Simple layout and driver; Quick Setup's first pass;
 the Games pages (shelves of covers that scroll sideways, game lists with

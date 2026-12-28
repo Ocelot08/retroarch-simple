@@ -55,7 +55,7 @@ grey (`simple_art_draw`, `simple_band_fade`). Still to do:
 
 - Games' shelves on the phone (built while it was not connected): covers
   with and without art, a cover's tap opening its game's page, the focus
-  ring in Gamepad Mode, the game count, and a narrow box in landscape.
+  line and the covers' outline, the game count, and a narrow box in landscape.
   The sideways scroll: a swipe and a flick, a tap after one, a swipe
   that starts down the page, and left and right in Gamepad Mode.
 - Game lists: covers and initials, last played with runtime logs on and

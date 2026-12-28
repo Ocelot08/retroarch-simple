@@ -153,7 +153,10 @@ animations"), and holds still after a touch. Games has its title and the
 number of games (counted a list per frame, and again only when a list
 has changed). Recent and Favorites are shelves of covers under a header
 line in the highlight colour; the line is the shelf's tap
-target and focus stop, and opens its list. A shelf scrolls sideways: a
+target and first focus stop, and opens its list. Its covers are the second:
+down from the header outlines the first one (in the text colour, not the
+highlight), left and right go from cover to cover, and OK opens the game's
+page. A shelf scrolls sideways: a
 swipe across its covers, with a flick carrying on, or left and right on
 its header, a cover at a time. It starts at its first cover when Games is
 opened and keeps its place when Games is come back to. A cover opens its game's page
@@ -170,7 +173,8 @@ the game was last played ("3D AGO", "NEVER") if runtime logs are on; a
 long name is cut short. A system's list is called by its short name in
 the breadcrumb ("SNES"), with its number of games. Systems has its
 title and a grid of two cards a row, all the same height: a fan of the
-first games' covers, the system's name and its number of games, a list
+first games' covers (one that does not load is left out; if none does, the
+system's first letter on a tile), the system's name and its number of games, a list
 read a frame as cards come into view. Focus starts on the first card when
 the page is opened; the arrows move across the grid. RetroArch's other
 rows in that list (histories, Netplay, Import Content, the tabs) are all
@@ -226,7 +230,8 @@ as in landscape, uses a shorter header and Continue. Without it the menu fills t
 the touch controls are hidden while the menu is open. Other drivers keep
 "Hide Overlay in Menu" as it is. The line at the left of the selected row
 is for Gamepad Mode; in touch mode it shows only while a controller's
-up and down are used, until the next touch.
+up and down are used, until the next touch. It is in the highlight colour
+in both.
 
 The fonts are in `pkg/android/phoenix/simple_fonts/` with their licences
 (SIL Open Font Licence 1.1); `bundle_assets.sh` copies them to

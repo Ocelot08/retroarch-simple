@@ -140,7 +140,8 @@ static const simple_palette_t *simple_pal = &simple_dark;
 #define SIMPLE_COL_TILE       (simple_pal->tile)
 
 /* Games: Recent and Favorites as shelves of covers under a header line,
- * which is the shelf's one tap target and focus stop. In dp. */
+ * which opens the whole list. A gamepad stops at the header and then at
+ * the covers. In dp. */
 #define SIMPLE_SHELVES        2
 #define SIMPLE_SHELF_COVERS   20
 /* A flick's speed lost per 60th of a second, and the move to a cover */
@@ -349,6 +350,10 @@ typedef struct simple_handle
    size_t pend_game;
    size_t pend_depth;
    unsigned pend_frames;
+   /* The shelf's row whose covers have the focus, not its header, or
+    * (size_t)-1; and which cover */
+   size_t cover_row;
+   unsigned cover_at;
    bool games;                      /* the Games page */
    bool games_empty;                /* no games: Add Folder leads */
    char scan_note[32];
@@ -1505,6 +1510,92 @@ static void simple_home(simple_handle_t *sm)
 static bool simple_detail_is_fav(void);
 static float simple_shelf_step(const simple_handle_t *sm);
 static float simple_shelf_max(const simple_handle_t *sm, int k);
+static bool simple_is_shelf(const simple_handle_t *sm, size_t i);
+static int simple_open_cover(simple_handle_t *sm, size_t row,
+      unsigned cover);
+
+/* Focus on cover @c of the shelf at row @i, scrolled into view */
+static void simple_cover_focus(simple_handle_t *sm, size_t i, unsigned c)
+{
+   int k      = sm->row_shelf[i];
+   float step = simple_shelf_step(sm);
+   float to   = sm->shelf_keyed[k] ? sm->shelf_to[k] : sm->shelf_x[k];
+   float max  = simple_shelf_max(sm, k);
+   float left = (float)c * step;
+   float wide = sm->box_w - 2.0f * SIMPLE_GUTTER * sm->scale;
+   float cw   = SIMPLE_COVER_W * (sm->gamepad ? 0.6f : 1.0f) * sm->scale;
+
+   if (to > left)
+      to = left;
+   if (to < left + cw - wide)
+      to = left + cw - wide;
+   if (to > max)
+      to = max;
+   if (to < 0.0f)
+      to = 0.0f;
+   sm->shelf_v[k]     = 0.0f;
+   sm->shelf_to[k]    = to;
+   sm->shelf_keyed[k] = true;
+   sm->cover_row      = i;
+   sm->cover_at       = c;
+   sm->keys           = true;
+   /* The page may have been scrolled away from the row by touch */
+   sm->last_selection = (size_t)-1;
+}
+
+/* A shelf is two stops, its header and then its covers, on one row of
+ * the list. Returns true if @action was for them. */
+static bool simple_shelf_action(simple_handle_t *sm, menu_entry_t *entry,
+      size_t i, enum menu_action action, int *ret)
+{
+   bool shelf  = simple_is_shelf(sm, i);
+   bool covers = shelf && sm->cover_row == i;
+
+   *ret = 0;
+   switch (action)
+   {
+      case MENU_ACTION_DOWN:
+         if (shelf && !covers)
+         {
+            simple_cover_focus(sm, i, 0);
+            return true;
+         }
+         break;
+      case MENU_ACTION_UP:
+         if (covers)
+         {
+            sm->cover_row      = (size_t)-1;
+            sm->last_selection = (size_t)-1;
+            return true;
+         }
+         break;
+      case MENU_ACTION_LEFT:
+         if (covers && sm->cover_at > 0)
+            simple_cover_focus(sm, i, sm->cover_at - 1);
+         return covers;
+      case MENU_ACTION_RIGHT:
+         if (covers && sm->cover_at + 1 < sm->n_covers[sm->row_shelf[i]])
+            simple_cover_focus(sm, i, sm->cover_at + 1);
+         return covers;
+      case MENU_ACTION_OK:
+      case MENU_ACTION_SELECT:
+         if (covers)
+            *ret = simple_open_cover(sm, i, sm->cover_at);
+         return covers;
+      default:
+         return false;
+   }
+
+   /* Up from the row under a shelf is to its covers */
+   sm->cover_row = (size_t)-1;
+   *ret          = generic_menu_entry_action(sm, entry, i, action);
+   {
+      size_t now = menu_state_get_ptr()->selection_ptr;
+      if (action == MENU_ACTION_UP && now < i && simple_is_shelf(sm, now))
+         simple_cover_focus(sm, now, 0);
+   }
+   return true;
+}
 
 static int simple_entry_action(void *userdata, menu_entry_t *entry,
       size_t i, enum menu_action action)
@@ -1524,6 +1615,12 @@ static int simple_entry_action(void *userdata, menu_entry_t *entry,
    {
       sm->keys       = true;
       sm->cycle_wait = SIMPLE_CYCLE_START;
+   }
+   if (sm && sm->games)
+   {
+      int ret;
+      if (simple_shelf_action(sm, entry, i, action, &ret))
+         return ret;
    }
    /* Left and right on a shelf's header scroll it by a cover */
    if (     sm && sm->games && i < SIMPLE_SHELVES && sm->row_shelf[i] >= 0
@@ -2563,6 +2660,22 @@ static void simple_played_note(const struct playlist_entry *entry,
    simple_ago(secs > 0 ? secs : 0, s, len);
 }
 
+/* The first letter of @name, for a tile without art */
+static void simple_initial(const char *name, char *s, size_t len)
+{
+   size_t n;
+   s[0] = '\0';
+   if (!name || !*name)
+      return;
+   n = simple_utf8_len((unsigned char)*name);
+   if (n >= len || n > strlen(name))
+      return;
+   memcpy(s, name, n);
+   s[n] = '\0';
+   if (n == 1 && *name >= 'a' && *name <= 'z')
+      s[0] = *name - 32;
+}
+
 /* The covers and notes of a game list's rows in view, found as they come
  * into it: on the main thread, as reading runtime logs is file work */
 static void simple_rows_find(simple_handle_t *sm, const file_list_t *list,
@@ -2610,18 +2723,7 @@ static void simple_rows_find(simple_handle_t *sm, const file_list_t *list,
       ra->row        = i;
       ra->path[0]    = '\0';
       ra->note[0]    = '\0';
-      ra->initial[0] = '\0';
-      if (name && *name)
-      {
-         size_t n = simple_utf8_len((unsigned char)*name);
-         if (n < sizeof(ra->initial) && n <= strlen(name))
-         {
-            memcpy(ra->initial, name, n);
-            ra->initial[n] = '\0';
-            if (n == 1 && *name >= 'a' && *name <= 'z')
-               ra->initial[0] = *name - 32;
-         }
-      }
+      simple_initial(name, ra->initial, sizeof(ra->initial));
       if (     !pl || list->list[i].type != FILE_TYPE_RPL_ENTRY
             || idx >= playlist_size(pl))
          continue;
@@ -2907,6 +3009,7 @@ static void *simple_init(void **userdata, bool video_is_threaded)
    gfx_thumbnail_set_fade_missing(false);
    sm->gamepad  = settings->bools.menu_simple_gamepad_mode;
    sm->open_idx = (size_t)-1;
+   sm->cover_row = (size_t)-1;
    simple_set_box(sm, video_driver_get_output_dims());
    simple_set_metrics(sm);
    *userdata   = sm;
@@ -3663,6 +3766,7 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
          sm->shelf_x[i]     = 0.0f;
          sm->shelf_v[i]     = 0.0f;
          sm->shelf_keyed[i] = false;
+         sm->cover_row      = (size_t)-1;
       }
    sm->last_depth = depth;
    if (sm->games && !was_games)
@@ -3729,6 +3833,15 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
       ? sm->more_idx + 1 : size;
    simple_find_heads(sm, list);
    simple_find_shelves(sm, list);
+   /* The covers' focus goes with the row's */
+   if (sm->games && sm->cover_row != (size_t)-1)
+   {
+      if (     sm->cover_row != selection
+            || !simple_is_shelf(sm, sm->cover_row))
+         sm->cover_row = (size_t)-1;
+      else if (sm->cover_at >= sm->n_covers[sm->row_shelf[selection]])
+         sm->cover_at = sm->n_covers[sm->row_shelf[selection]] - 1;
+   }
    sm->games_empty = sm->games && size && string_is_equal(
          list->list[0].label, MENU_ENUM_LABEL_SIMPLE_ADD_GAMES_STR);
    for (i = 0; i < SIMPLE_SHELVES; i++)
@@ -4356,18 +4469,34 @@ static void simple_games_note(const simple_handle_t *sm, const char *label,
       strlcpy(s, sm->scan_note, len);
 }
 
-/* A focus ring around @x, @y, @w, @h: Gamepad Mode's, or a quiet one for
- * a controller in touch mode */
-static void simple_ring(simple_handle_t *sm, gfx_display_t *p_disp,
-      void *userdata, unsigned dims, float x, float y, float w, float h)
+/* The gamepad's place: a bar in the highlight left of a row, about @y */
+static void simple_bar(simple_handle_t *sm, gfx_display_t *p_disp,
+      void *userdata, unsigned dims, float y, float h)
 {
-   float s      = sm->scale;
-   float line   = (s < 1.0f ? 1.0f : s) * 1.5f;
-   uint32_t col = sm->gamepad ? sm->accent : SIMPLE_COL_DIM;
+   simple_quad(sm, p_disp, userdata, dims,
+         (SIMPLE_GUTTER - 12.0f) * sm->scale, y - h * 0.5f,
+         3.0f * sm->scale, h, sm->accent);
+}
+
+/* A focus ring @line dp wide just inside @x, @y, @w, @h */
+static void simple_outline(simple_handle_t *sm, gfx_display_t *p_disp,
+      void *userdata, unsigned dims, float x, float y, float w, float h,
+      float line, uint32_t col)
+{
+   line *= sm->scale < 1.0f ? 1.0f : sm->scale;
    simple_quad(sm, p_disp, userdata, dims, x, y, w, line, col);
    simple_quad(sm, p_disp, userdata, dims, x, y + h - line, w, line, col);
    simple_quad(sm, p_disp, userdata, dims, x, y, line, h, col);
    simple_quad(sm, p_disp, userdata, dims, x + w - line, y, line, h, col);
+}
+
+/* A card's or a start's: Gamepad Mode's, or a quiet one for a controller
+ * in touch mode */
+static void simple_ring(simple_handle_t *sm, gfx_display_t *p_disp,
+      void *userdata, unsigned dims, float x, float y, float w, float h)
+{
+   simple_outline(sm, p_disp, userdata, dims, x, y, w, h, 1.5f,
+         sm->gamepad ? sm->accent : SIMPLE_COL_DIM);
 }
 
 /* A cover without art: its name, wrapped, and its system under it */
@@ -4479,10 +4608,12 @@ static void simple_draw_shelf(simple_handle_t *sm, gfx_display_t *p_disp,
    float ch    = SIMPLE_COVER_H * k * s;
    float y0    = top + head + SIMPLE_SHELF_ABOVE * k * s;
    float mid   = top + head * 0.65f;
+   bool focus  = selected && (sm->gamepad || sm->keys);
+   bool covers = focus && sm->cover_row == i;
 
-   if (selected && (sm->gamepad || sm->keys))
-      simple_ring(sm, p_disp, userdata, dims, x - 8.0f * s, top,
-            w - 2.0f * (x - 8.0f * s), head);
+   if (focus && !covers)
+      simple_bar(sm, p_disp, userdata, dims, mid,
+            sm->m->list_row * 0.5f * s);
    simple_note(sm, k_shelf ? "FAVORITES" : "RECENT", x, mid, dims,
          sm->accent, TEXT_ALIGN_LEFT);
    simple_note(sm, "ALL \xE2\x86\x92", w - x, mid, dims, SIMPLE_COL_DIM,
@@ -4511,6 +4642,12 @@ static void simple_draw_shelf(simple_handle_t *sm, gfx_display_t *p_disp,
       }
       simple_round(sm, p_disp, userdata, dims, cx, y0, cw, ch,
             SIMPLE_R_COVER * k, SIMPLE_COL_BG);
+      /* In the text's colour, clear of the cover: the highlight is for
+       * rows */
+      if (covers && c == sm->cover_at)
+         simple_outline(sm, p_disp, userdata, dims, cx - 4.0f * s,
+               y0 - 4.0f * s, cw + 8.0f * s, ch + 8.0f * s, 2.0f,
+               SIMPLE_COL_FG);
    }
 }
 
@@ -4584,7 +4721,9 @@ static void simple_draw_card_sys(simple_handle_t *sm, gfx_display_t *p_disp,
    char text[NAME_MAX_LENGTH * 2];
    char line[NAME_MAX_LENGTH];
    char fitted[NAME_MAX_LENGTH];
-   unsigned f, r, lines, n_fan;
+   unsigned f, r, lines;
+   unsigned fan[SIMPLE_FAN];
+   unsigned n_fan         = 0;
    float cx, cw;
    float s                = sm->scale;
    float k                = simple_sys_k(sm);
@@ -4592,6 +4731,7 @@ static void simple_draw_card_sys(simple_handle_t *sm, gfx_display_t *p_disp,
    float line_h           = sm->m->font[SIMPLE_FONT_FULL] * 1.2f * s;
    simple_sys_card_t *sc  = &sm->sys_cards[i % SIMPLE_SYS_CARDS];
    bool mine              = sc->row == i;
+   bool none;
    const char *name       = (mine && sc->name[0]) ? sc->name : word;
    const char *p;
 
@@ -4602,23 +4742,38 @@ static void simple_draw_card_sys(simple_handle_t *sm, gfx_display_t *p_disp,
    if (selected && (sm->gamepad || sm->keys))
       simple_ring(sm, p_disp, userdata, dims, cx, top, cw, h);
 
-   /* Only covers with art, each over the one to its right; without
-    * any, one image stands for the system */
-   n_fan = (mine && sc->n_art) ? sc->n_art : 1;
+   /* Only covers with art, each over the one to its right: an image
+    * that would not load is left out. Without any, one image stands for
+    * the system, with its initial if there were images. */
+   for (f = 0; mine && f < sc->n_art; f++)
+      if (retro_atomic_load_acquire_int(&sc->thumb[f].status)
+            != GFX_THUMBNAIL_STATUS_MISSING)
+         fan[n_fan++] = f;
+   none = !n_fan;
+   if (none)
+      n_fan = 1;
    for (f = n_fan; f-- > 0 && !sm->art_off; )
    {
       float fx = cx + pad + (float)f * SIMPLE_FAN_STEP * k * s;
       float fw = SIMPLE_FAN_W * k * s;
       float fh = SIMPLE_FAN_H * k * s;
-      if (     mine && f < sc->n_art
-            && retro_atomic_load_acquire_int(&sc->thumb[f].status)
+      if (     !none
+            && retro_atomic_load_acquire_int(&sc->thumb[fan[f]].status)
                == GFX_THUMBNAIL_STATUS_AVAILABLE)
          simple_cover_draw(sm, p_disp, userdata, dims,
-               SIMPLE_SHELVES + 1 + f, (unsigned)(i % SIMPLE_SYS_CARDS),
-               fx, top + pad, fw, fh);
+               SIMPLE_SHELVES + 1 + fan[f],
+               (unsigned)(i % SIMPLE_SYS_CARDS), fx, top + pad, fw, fh);
       else
          simple_quad(sm, p_disp, userdata, dims, fx, top + pad, fw, fh,
                SIMPLE_COL_FAN);
+      if (none && mine && sc->n_art)
+      {
+         char initial[8];
+         simple_initial(name, initial, sizeof(initial));
+         simple_text(sm, SIMPLE_FONT_FULL, initial, fx + fw * 0.5f,
+               top + pad + fh * 0.5f, dims, SIMPLE_COL_MUTED,
+               TEXT_ALIGN_CENTER);
+      }
       simple_round(sm, p_disp, userdata, dims, fx, top + pad, fw, fh,
             SIMPLE_R_ROW * k, SIMPLE_COL_TILE);
       /* A line of the card's grey sets it off the cover under it */
@@ -4696,14 +4851,16 @@ static bool simple_cover_at(const simple_handle_t *sm, float px, float py,
    return false;
 }
 
-/* RetroArch's ON and OFF, as other options are written. Other languages
- * have them as they want them. */
+/* RetroArch's ON and OFF, as other options are written, and Boxart as
+ * the rows about it are. Other languages have them as they want them. */
 static const char *simple_option_word(const char *word)
 {
    if (string_is_equal(word, "ON"))
       return "On";
    if (string_is_equal(word, "OFF"))
       return "Off";
+   if (string_is_equal(word, "Boxart"))
+      return "Box Art";
    return word;
 }
 
@@ -4776,8 +4933,7 @@ static void simple_draw_rows(simple_handle_t *sm, gfx_display_t *p_disp,
          continue;
       }
 
-      /* Yellow is the gamepad selection. Touch has none, but a
-       * controller in touch mode gets a quiet mark */
+      /* Touch has no selection, but a controller in touch mode has */
       if (selected && (sm->gamepad || sm->keys))
       {
          float mark_h = sm->has_continue && i == 0
@@ -4786,9 +4942,8 @@ static void simple_draw_rows(simple_handle_t *sm, gfx_display_t *p_disp,
          float mark_y = sm->has_continue && i == 0
             ? (sm->m->cont_label_y - 8.0f) * s
             : centre - mark_h * 0.5f;
-         simple_quad(sm, p_disp, userdata, dims, x - 12.0f * s, mark_y,
-               3.0f * s, mark_h,
-               sm->gamepad ? sm->accent : SIMPLE_COL_DIM);
+         simple_bar(sm, p_disp, userdata, dims, mark_y + mark_h * 0.5f,
+               mark_h);
       }
 
       if (sm->has_continue && i == 0)
@@ -4826,7 +4981,7 @@ static void simple_draw_rows(simple_handle_t *sm, gfx_display_t *p_disp,
       else if (sm->detail)
          simple_detail_note(sm, list->list[i].label, note, sizeof(note));
       else if (entry->value[0] && !string_is_equal(entry->value, "..."))
-         simple_upper(note, entry->value, sizeof(note));
+         simple_upper(note, simple_option_word(entry->value), sizeof(note));
       else
          simple_settings_note(sm, list->list[i].label, note,
                sizeof(note), &note_alpha);
@@ -5207,6 +5362,12 @@ static void simple_frame(void *data, video_frame_info_t *video_info)
             SIMPLE_COL_BELOW);
    }
 
+   /* As is the gamepad's area, which a cover or a row can reach past
+    * the box's bottom */
+   if (box_b < h)
+      simple_quad(sm, p_disp, userdata, dims, 0.0f, box_b, w, h - box_b,
+            SIMPLE_COL_BELOW);
+
    /* Rows scrolled out of view go under the header and the hints */
    if (!sm->is_home)
    {
@@ -5267,6 +5428,32 @@ static void simple_frame(void *data, video_frame_info_t *video_info)
 static float simple_value_left(const simple_handle_t *sm)
 {
    return sm->box_w * 0.6f;
+}
+
+/* Opens the list of the shelf at @row, and game @cover's page on that */
+static int simple_open_cover(simple_handle_t *sm, size_t row,
+      unsigned cover)
+{
+   int ret;
+   size_t focus               = sm->cover_row;
+   struct menu_state *menu_st = menu_state_get_ptr();
+   menu_list_t *menu_list     = menu_st->entries.list;
+
+   if (!menu_list)
+      return 0;
+   menu_st->selection_ptr = row;
+   MENU_ENTRY_INITIALIZE(sm->hit_entry);
+   menu_entry_get(&sm->hit_entry, 0, row, NULL, true);
+   sm->pend_game   = cover;
+   sm->pend_depth  = MENU_LIST_GET_STACK_SIZE(menu_list, 0) + 1;
+   sm->pend_frames = 120;
+   simple_log("cover %u of row %u", cover, (unsigned)row);
+   /* The row itself opens the list; the focus is there to come back to */
+   sm->cover_row   = (size_t)-1;
+   ret             = simple_entry_action(sm, &sm->hit_entry, row,
+         MENU_ACTION_SELECT);
+   sm->cover_row   = focus;
+   return ret;
 }
 
 static int simple_pointer_up(void *data,
@@ -5330,18 +5517,12 @@ static int simple_pointer_up(void *data,
       unsigned cover;
       if (!simple_cover_at(sm, fx, fy, &row, &cover))
          return 0;
-      menu_st->selection_ptr = row;
-      MENU_ENTRY_INITIALIZE(sm->hit_entry);
-      menu_entry_get(&sm->hit_entry, 0, row, NULL, true);
-      sm->pend_game   = cover;
-      sm->pend_depth  = MENU_LIST_GET_STACK_SIZE(menu_list, 0) + 1;
-      sm->pend_frames = 120;
-      simple_log("cover %u of row %u", cover, (unsigned)row);
-      return simple_entry_action(sm, &sm->hit_entry, row,
-            MENU_ACTION_SELECT);
+      return simple_open_cover(sm, row, cover);
    }
    if (ptr >= size)
       return 0;
+   /* A tap on a shelf's header is not for its covers */
+   sm->cover_row = (size_t)-1;
 
    menu_st->selection_ptr = ptr;
    MENU_ENTRY_INITIALIZE(sm->hit_entry);

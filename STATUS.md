@@ -45,7 +45,8 @@ Not pushed. Checked in the Mac build; installed on the phone up to `901d231ec2`.
   line, and the last options under More, which opens in place. Text over a
   bright picture has less contrast than before, by choice.
 - **Prompts** (Close Game and the like): the page under one stays still.
-  Their corners are rounded as the cards are (not yet on the phone).
+  Their corners are rounded as the cards are, and the question is set as a
+  section heading, apart from its answers (not yet on the phone).
 - **Highlights** on Games' covers and Systems' cards are rounded as they are,
   both in the highlight color.
 - **Box Art** is on Games under More, and no longer in Systems.

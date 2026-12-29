@@ -516,6 +516,7 @@ typedef struct simple_handle
    float card_h;
    float card_rows_y;
    unsigned card_lines;
+   float card_line;         /* the height of one, in dp */
    unsigned desc_lines;
    /* Text being typed, laid out as the card is; kb_open as it began */
    char kb_text[1024];
@@ -3451,6 +3452,7 @@ static void simple_render_messagebox(void *data, const char *msg)
 
 #define SIMPLE_CARD_PAD    22.0f
 #define SIMPLE_CARD_LINE   30.0f
+#define SIMPLE_CARD_ASK    20.0f     /* a line of a question */
 #define SIMPLE_CARD_GAP    14.0f
 #define SIMPLE_CARD_MAX    10
 
@@ -3672,18 +3674,40 @@ static void simple_card_layout(simple_handle_t *sm, unsigned dims)
       return;
    sm->card_confirm = menu_st->dialog_st.confirm_cmd != 0;
    rows             = sm->card_confirm ? 2 : 1;
-   sm->card_lines   = simple_wrap(sm, SIMPLE_FONT_WORD,
-         simple_card_question(sm, menu_st->dialog_st.confirm_msg),
-         w - 4.0f * SIMPLE_GUTTER * s, sm->card_text,
-         sizeof(sm->card_text));
+   if (sm->card_confirm)
+   {
+      /* A question is set as a heading, apart from its answers. The
+       * wrapping does not know of the room between a note's letters. */
+      char ask[256];
+      font_data_t *font = sm->fonts[SIMPLE_FONT_NOTE].font;
+      float letter      = font
+         ? font_driver_get_message_width(font, "M", 1, 1.0f) : 0.0f;
+      float track       = sm->m->font[SIMPLE_FONT_NOTE] * s * SIMPLE_TRACKING;
+      float max_w       = w - 4.0f * SIMPLE_GUTTER * s;
+      if (letter > 0.0f)
+         max_w         *= letter / (letter + track);
+      simple_upper(ask,
+            simple_card_question(sm, menu_st->dialog_st.confirm_msg),
+            sizeof(ask));
+      sm->card_line     = SIMPLE_CARD_ASK;
+      sm->card_lines    = simple_wrap(sm, SIMPLE_FONT_NOTE, ask, max_w,
+            sm->card_text, sizeof(sm->card_text));
+   }
+   else
+   {
+      sm->card_line     = SIMPLE_CARD_LINE;
+      sm->card_lines    = simple_wrap(sm, SIMPLE_FONT_WORD, sm->msgbox,
+            w - 4.0f * SIMPLE_GUTTER * s, sm->card_text,
+            sizeof(sm->card_text));
+   }
    sm->card_h       = (SIMPLE_CARD_PAD + SIMPLE_CARD_GAP + 6.0f
-         + (float)sm->card_lines * SIMPLE_CARD_LINE
+         + (float)sm->card_lines * sm->card_line
          + (float)rows * sm->m->list_row) * s;
    sm->card_y       = (box_b - sm->card_h) * 0.5f;
    if (sm->card_y < 0.0f)
       sm->card_y = 0.0f;
    sm->card_rows_y  = sm->card_y + (SIMPLE_CARD_PAD + SIMPLE_CARD_GAP
-         + (float)sm->card_lines * SIMPLE_CARD_LINE) * s;
+         + (float)sm->card_lines * sm->card_line) * s;
 
    /* A tap confirms only on the first answer; anywhere else cancels */
    if (sm->card_confirm)
@@ -6423,7 +6447,7 @@ static void simple_draw_card(simple_handle_t *sm, gfx_display_t *p_disp,
    float x       = SIMPLE_GUTTER * s;
    float tx      = 2.0f * SIMPLE_GUTTER * s;
    float row_h   = sm->m->list_row * s;
-   float y       = sm->card_y + (SIMPLE_CARD_PAD + SIMPLE_CARD_LINE * 0.5f) * s;
+   float y       = sm->card_y + (SIMPLE_CARD_PAD + sm->card_line * 0.5f) * s;
    unsigned rows = sm->card_confirm ? 2 : 1;
    static const enum msg_hash_enums answers[2][2] = {
       { MENU_ENUM_LABEL_VALUE_BASIC_MENU_CONTROLS_OK, MSG_UNKNOWN },
@@ -6439,9 +6463,12 @@ static void simple_draw_card(simple_handle_t *sm, gfx_display_t *p_disp,
    {
       size_t n = strcspn(p, "\n");
       strlcpy(line, p, n + 1 < sizeof(line) ? n + 1 : sizeof(line));
-      simple_text(sm, SIMPLE_FONT_WORD, line, tx, y, dims,
-            SIMPLE_COL_FG, TEXT_ALIGN_LEFT);
-      y += SIMPLE_CARD_LINE * s;
+      if (sm->card_confirm)
+         simple_note(sm, line, tx, y, dims, sm->accent, TEXT_ALIGN_LEFT);
+      else
+         simple_text(sm, SIMPLE_FONT_WORD, line, tx, y, dims,
+               SIMPLE_COL_FG, TEXT_ALIGN_LEFT);
+      y += sm->card_line * s;
       p += n;
       if (*p == '\n')
          p++;

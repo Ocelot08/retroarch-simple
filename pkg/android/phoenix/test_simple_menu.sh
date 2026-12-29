@@ -224,7 +224,10 @@ echo "Screen ${SCREEN_W}x${SCREEN_H}, OK is $OK_BTN, screenshots in $OUT"
 
 "$ADB" logcat -c
 "$ADB" shell am force-stop "$PKG"
-"$ADB" shell monkey -p "$PKG" 1 >/dev/null 2>&1
+# Not monkey, which turns the phone's rotation lock off
+"$ADB" shell am start -a android.intent.action.MAIN \
+   -c android.intent.category.LAUNCHER \
+   -n "$PKG/com.retroarch.browser.mainmenu.MainMenuActivity" >/dev/null 2>&1
 i=0
 PID=
 while [ $i -lt 50 ] && [ -z "$PID" ]; do

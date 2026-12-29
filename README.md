@@ -9,15 +9,6 @@ RetroArch Simple is a version of
 the same emulators underneath, with a guided setup, a cleaner menu and touch
 controls you can arrange yourself.
 
-<table>
-  <tr>
-    <td align="center"><img src="docs/simple-menu/quick-setup.png" width="200" alt="Quick Setup asking what kind of menu layout, Touchscreen or Controller"><br>Quick Setup</td>
-    <td align="center"><img src="docs/simple-menu/home.png" width="200" alt="Home, with the last game to continue, Games, Downloads, Settings and Help"><br>Home</td>
-    <td align="center"><img src="docs/simple-menu/games.png" width="200" alt="Games, with rows of recent and favorite games"><br>Games</td>
-    <td align="center"><img src="docs/simple-menu/editor.png" width="200" alt="The touch controls editor over a game, with its bar and grid"><br>Touch controls editor</td>
-  </tr>
-</table>
-
 > **Note:** this fork was made with [Claude Code](https://claude.com/claude-code),
 > Anthropic's AI coding tool. Its changes to RetroArch were written by
 > Claude Code at the repository owner's direction. It is not affiliated
@@ -47,6 +38,23 @@ Quick Setup opens the first time you start the app. It's four short steps:
 
 You can run it again from **Help**. Games and BIOS files are not included.
 
+### A new design
+
+The menu was redesigned for phones, with large text and your games' box art.
+
+- **Light and dark modes**, and a choice of highlight colors.
+- **Gamepad Mode**, a layout made for using the menu with a controller.
+- RetroArch's other menus are still included, if you prefer one of them.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/simple-menu/home.png" width="200" alt="Home, with the last game to continue, Games, Downloads, Settings and Help"><br>Home</td>
+    <td align="center"><img src="docs/simple-menu/light-home.png" width="200" alt="Home in light mode"><br>Home, light mode</td>
+    <td align="center"><img src="docs/simple-menu/games.png" width="200" alt="Games, with rows of recent and favorite games"><br>Games</td>
+    <td align="center"><img src="docs/simple-menu/gamepad-mode.png" width="200" alt="Home in Gamepad Mode, above the touch gamepad"><br>Gamepad Mode</td>
+  </tr>
+</table>
+
 ### Easy to understand, easy to find what you need
 
 Menus use plain names and put what matters most up front, so you spend less time
@@ -68,23 +76,6 @@ RetroArch's full settings are still there, under **All Settings**.
     <td align="center"><img src="docs/simple-menu/cores.png" width="200" alt="Cores, a list of systems with the suggested emulator beside each"><br>Cores</td>
     <td align="center"><img src="docs/simple-menu/game-page.png" width="200" alt="A game's page, with Play, Favorite, Emulator and Information"><br>A game's page</td>
     <td align="center"><img src="docs/simple-menu/game-menu.png" width="200" alt="The menu in a game, with Resume, Save State and Load State"><br>Menu in a game</td>
-  </tr>
-</table>
-
-### A new design
-
-The menu was redesigned for phones, with large text and your games' box art.
-
-- **Light and dark modes**, and a choice of highlight colors.
-- **Gamepad Mode**, a layout made for using the menu with a controller.
-- RetroArch's other menus are still included, if you prefer one of them.
-
-<table>
-  <tr>
-    <td align="center"><img src="docs/simple-menu/light-home.png" width="200" alt="Home in light mode"><br>Home, light mode</td>
-    <td align="center"><img src="docs/simple-menu/light-games.png" width="200" alt="Games in light mode"><br>Games, light mode</td>
-    <td align="center"><img src="docs/simple-menu/light-settings.png" width="200" alt="Settings in light mode"><br>Settings, light mode</td>
-    <td align="center"><img src="docs/simple-menu/gamepad-mode.png" width="200" alt="Home in Gamepad Mode, above the touch gamepad"><br>Gamepad Mode</td>
   </tr>
 </table>
 

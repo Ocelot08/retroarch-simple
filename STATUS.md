@@ -16,6 +16,10 @@ using the phone's `RetroArch` folder. RetroArch Custom is no longer built.
 On the phone, it installs over the last build, shows the new name and icon,
 and lists the same systems and cores from the new folder.
 
+Release 0.1.0 (29 Dec) is on GitHub, built from `54e58ff7e8` and signed with
+`ra-tester.keystore`. `test_simple_menu.sh` passed with it on the phone. A
+first start on a phone with no RetroArch files has not been tried.
+
 ## Done on the night of 28 to 29 Dec
 
 Pushed 29 Dec. Checked in a Mac build against the build before. On

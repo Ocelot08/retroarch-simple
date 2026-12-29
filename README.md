@@ -85,9 +85,14 @@ it can do.
 
 ## Get the app
 
-There is no ready-made download yet, so for now you
-[build it yourself](#building-the-android-apk). It is for 64-bit (arm64) Android
-phones, and installs beside RetroArch from the Play Store.
+**[Download the latest release](https://github.com/Ocelot08/retroarch-simple/releases/latest)**,
+then open the `.apk` file on your phone. Allow installs from your browser or file
+manager if Android asks.
+
+It needs a 64-bit (arm64) phone with Android 5 or later. It installs beside
+RetroArch from the Play Store, but both keep their files in the same `RetroArch`
+folder in the phone's storage. This is an early version. You can also
+[build it yourself](#building-the-android-apk).
 
 For help with RetroArch itself, see the
 [libretro documentation](https://docs.libretro.com/).

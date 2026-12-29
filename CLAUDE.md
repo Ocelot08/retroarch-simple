@@ -2,8 +2,7 @@
 
 # This fork: RetroArch Simple
 
-A personal fork of RetroArch, built for Android as "RetroArch Custom" and, with
-the redesigned menu, "RetroArch Simple". Since
+A personal fork of RetroArch, built for Android as "RetroArch Simple". Since
 10 Nov 2026 the work has been a redesign of the menu for phones: a new menu
 driver, `simple` (`menu/drivers/simple.c`), and a Simple layout of short,
 plainly named lists (`menu/menu_displaylist.c`, `menu/cbs/menu_cbs_ok.c`).
@@ -68,7 +67,7 @@ sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.1.0" "ndk;29.
 
 cd ~/src/retroarch-nl-custom/pkg/android/phoenix
 sh bundle_assets.sh                 # once, and after asset or font changes
-./gradlew -PsimpleMenuTest assembleCustomDebug
+./gradlew assembleCustomDebug
 ```
 
 The APK is `build/outputs/apk/custom/debug/phoenix-custom-debug.apk`.
@@ -133,5 +132,5 @@ The designs are in Nick's Figma file "Testing-MCP", on the Retroarch page
   decides: `configuration.c` (a controller fix, not yet tested in a game)
   and `pkg/android/phoenix/simple_fonts/WorkSans-Light.ttf` (a larger dot
   under letters such as ệ). Bring them over as files if wanted.
-- The phone keeps RetroArch Simple's data in `RA_TESTER` in its storage; nothing
+- The phone keeps RetroArch Simple's data in `RetroArch` in its storage; nothing
   of it is on the computer.

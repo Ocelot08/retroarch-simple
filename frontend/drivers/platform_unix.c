@@ -133,12 +133,8 @@ enum platform_android_flags
 };
 
 static char app_dir[DIR_MAX_LENGTH];
-/* In shared storage. The test app has its own, to be deleted with it. */
-#ifdef SIMPLE_MENU_TEST
-#define ANDROID_USER_DIR "RA_TESTER"
-#else
+/* In shared storage */
 #define ANDROID_USER_DIR "RetroArch"
-#endif
 static char apk_dir[DIR_MAX_LENGTH];
 /* Where cores may load from: dataDir and nativeLibraryDir, realpath'd */
 static char android_core_dirs[2][DIR_MAX_LENGTH];

@@ -15,7 +15,7 @@ S_BOOL_EX(accessibility_enable, ACCESSIBILITY_ENABLED,
 #endif
 S_UINT_EX(accessibility_narrator_speech_speed, ACCESSIBILITY_NARRATOR_SPEECH_SPEED,
       "accessibility_narrator_speech_speed",
-      DEFAULT_ACCESSIBILITY_NARRATOR_SPEECH_SPEED, SD_FLAG_NONE, SDESC_RANGE_MINMAX, 0, 1, 10, 1, 0, NULL, NULL, NULL, NULL, NULL, NULL, 0,
+      DEFAULT_ACCESSIBILITY_NARRATOR_SPEECH_SPEED, SD_FLAG_NONE, SDESC_RANGE_MINMAX, 0, 1, 10, 1, 0, setting_action_ok_uint, NULL, NULL, NULL, NULL, NULL, 0,
       "Text-to-Speech Speed",
       "The speed for the Text-to-Speech voice.")
 /* Descriptor and configuration rows are #if defined(__linux__) && !defined(ANDROID); the string

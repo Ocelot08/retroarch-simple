@@ -8608,13 +8608,13 @@ void input_event_osk_append(
       size_t len)
 {
 #ifdef HAVE_LANGEXTRA
-   if (memcmp(word, "\xe2\x87\xa6", 4) == 0) /* backspace character */
+   if (strncmp(word, "\xe2\x87\xa6", 4) == 0) /* backspace character */
       input_keyboard_event(true, '\x7f', '\x7f', 0, RETRO_DEVICE_KEYBOARD);
-   else if (memcmp(word, "\xe2\x8f\x8e", 4) == 0) /* return character */
+   else if (strncmp(word, "\xe2\x8f\x8e", 4) == 0) /* return character */
       input_keyboard_event(true, '\n', '\n', 0, RETRO_DEVICE_KEYBOARD);
    else if (   *osk_idx >= OSK_CHINESE_INDEX
-            && (   memcmp(word, "\xe2\x87\xa7", 4) == 0 /* up arrow */
-                || memcmp(word, "\xe2\x8c\x82", 4) == 0)) /* house */
+            && (   strncmp(word, "\xe2\x87\xa7", 4) == 0 /* up arrow */
+                || strncmp(word, "\xe2\x8c\x82", 4) == 0)) /* house */
    {
       /* Chinese pages come last in the enum, so this covers all of
        * them. On a page it is "back to the initial index"; the index
@@ -8622,11 +8622,11 @@ void input_event_osk_append(
       *osk_idx = (*osk_idx == OSK_CHINESE_INDEX)
             ? OSK_LOWERCASE_LATIN : OSK_CHINESE_INDEX;
    }
-   else if (memcmp(word, "\xe2\x87\xa7", 4) == 0) /* up arrow */
+   else if (strncmp(word, "\xe2\x87\xa7", 4) == 0) /* up arrow */
       *osk_idx = OSK_UPPERCASE_LATIN;
-   else if (memcmp(word, "\xe2\x87\xa9", 4) == 0) /* down arrow */
+   else if (strncmp(word, "\xe2\x87\xa9", 4) == 0) /* down arrow */
       *osk_idx = OSK_LOWERCASE_LATIN;
-   else if (memcmp(word, "\xe2\x8a\x95", 4) == 0) /* plus sign (next button) */
+   else if (strncmp(word, "\xe2\x8a\x95", 4) == 0) /* plus sign (next button) */
    {
       if (*msg_hash_get_uint(MSG_HASH_USER_LANGUAGE) == RETRO_LANGUAGE_KOREAN)
       {
@@ -8656,15 +8656,15 @@ void input_event_osk_append(
          *osk_idx = first;
    }
 #else
-   if (memcmp(word, "Bksp", 5) == 0)
+   if (strncmp(word, "Bksp", 5) == 0)
       input_keyboard_event(true, '\x7f', '\x7f', 0, RETRO_DEVICE_KEYBOARD);
-   else if (memcmp(word, "Enter", 6) == 0)
+   else if (strncmp(word, "Enter", 6) == 0)
       input_keyboard_event(true, '\n', '\n', 0, RETRO_DEVICE_KEYBOARD);
-   else if (memcmp(word, "Upper", 6) == 0)
+   else if (strncmp(word, "Upper", 6) == 0)
       *osk_idx = OSK_UPPERCASE_LATIN;
-   else if (memcmp(word, "Lower", 6) == 0)
+   else if (strncmp(word, "Lower", 6) == 0)
       *osk_idx = OSK_LOWERCASE_LATIN;
-   else if (memcmp(word, "Next", 5) == 0)
+   else if (strncmp(word, "Next", 5) == 0)
       *osk_idx = input_osk_step(*osk_idx, 1, show_symbol_pages);
 #endif
    else

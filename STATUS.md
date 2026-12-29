@@ -11,7 +11,7 @@ menu, Light Mode, and Gamepad Mode.
 
 ## Done on the night of 28 to 29 Dec
 
-Nothing here is pushed. Checked in a Mac build against the build before. On
+Pushed 29 Dec. Checked in a Mac build against the build before. On
 the phone (29 Dec, RA TESTER), `test_simple_menu.sh` passes: Home, Settings,
 Help, Quick Setup's first step and Cancel, Games, Add Folder, Downloads with
 More open, Interface, and Gamepad Mode with the touch gamepad.
@@ -34,9 +34,8 @@ More open, Interface, and Gamepad Mode with the touch gamepad.
 
 ## Done on the day of 29 Dec
 
-Not pushed. Checked in the Mac build; installed on the
-phone (RA TESTER) up to `d0cce3ca32`, where the menu, a game's menu, the layout editor
-(left with Cancel) and Close Game were checked.
+Pushed 29 Dec. Checked in the Mac build, and on the phone (RA TESTER): the
+menu, a game's menu, the layout editor (left with Cancel) and Close Game.
 
 - **Cores for playlists**: in Simple, a system's playlist with no core gets
   the suggested one if it is installed, or the only one there is for it. It
@@ -48,6 +47,8 @@ phone (RA TESTER) up to `d0cce3ca32`, where the menu, a game's menu, the layout 
   bright picture has less contrast than before, by choice.
   Its Controls page's Touch Layout is now named Load Gamepad, as the page it
   opens is.
+- **Layout editor**: the pause icon is hidden while it is open; it touched the
+  bar's Controls.
 - **Prompts** (Close Game and the like): the page under one stays still.
   Their corners are rounded as the cards are, and the question is set as a
   section heading, apart from its answers.
@@ -80,8 +81,6 @@ phone (RA TESTER) up to `d0cce3ca32`, where the menu, a game's menu, the layout 
 
 ## To test on the phone
 
-- The 28 Dec fixes in `01054337b1`, with a physical controller. **Its push is
-  on hold until Nick has tried it.**
 - Quick Setup: Android's folder picker, the scan of a real folder, fetching
   the databases, downloading the cores, and Cancel by finger.
 - The suggested cores **azahar** (3DS) and **armsx2** (PlayStation 2): that

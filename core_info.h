@@ -122,6 +122,8 @@ typedef struct
    char *display_name;
    char *description;
    char *licenses;
+   char *core_name;
+   char *systems;       /* databases, '|' between them; emulators only */
    bool is_experimental;
 } core_updater_info_t;
 

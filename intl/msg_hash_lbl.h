@@ -1960,6 +1960,10 @@ MSG_HASH(
    "simple_keep_none"
    )
 MSG_HASH(
+   MENU_ENUM_LABEL_SIMPLE_CORE_SYSTEM,
+   "simple_core_system"
+   )
+MSG_HASH(
    MENU_ENUM_LABEL_SIMPLE_SETUP,
    "simple_setup"
    )

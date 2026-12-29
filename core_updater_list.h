@@ -63,6 +63,8 @@ typedef struct
    char *local_info_path;
    char *display_name;
    char *description;
+   char *core_name;     /* may be NULL */
+   char *systems;       /* may be NULL; see core_updater_info_t */
    struct string_list *licenses_list;
    /* Installed core's size and modification time, as the libretro
     * directory walk of an installed-only parse saw them; valid only

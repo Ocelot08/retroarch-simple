@@ -33965,10 +33965,33 @@ MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_APPEARANCE,
    "Appearance"
    )
-/* Placeholder, for Nick to write */
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_START_HERE,
-   "Pick the folder where your games live. RetroArch finds them and sorts them by system."
+   "Add your games folder to auto scan and sort by system."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_AUTO_SCAN,
+   "Auto-scan folder"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_AUTO_SCAN_COPY,
+   "Adds your games and sorts by system. If it misses any, try a manual scan."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_OTHER_OPTIONS,
+   "Other Options"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_ADD_FILE,
+   "Add a single file"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_MANUAL_SCAN,
+   "Manual scan"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_CORES_OTHER,
+   "Other cores"
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_NAME_PLAY,

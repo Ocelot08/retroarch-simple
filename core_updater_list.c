@@ -120,6 +120,18 @@ static void core_updater_list_free_entry(core_updater_list_entry_t *entry)
       entry->description = NULL;
    }
 
+   if (entry->core_name)
+   {
+      free(entry->core_name);
+      entry->core_name = NULL;
+   }
+
+   if (entry->systems)
+   {
+      free(entry->systems);
+      entry->systems = NULL;
+   }
+
    if (entry->licenses_list)
    {
       string_list_free(entry->licenses_list);
@@ -747,6 +759,18 @@ static bool core_updater_list_set_core_info(
       entry->description = NULL;
    }
 
+   if (entry->core_name)
+   {
+      free(entry->core_name);
+      entry->core_name = NULL;
+   }
+
+   if (entry->systems)
+   {
+      free(entry->systems);
+      entry->systems = NULL;
+   }
+
    if (entry->licenses_list)
    {
       /* Note: We can safely leave this as NULL if
@@ -782,6 +806,12 @@ static bool core_updater_list_set_core_info(
       /* licenses_list */
       if (core_info->licenses && *core_info->licenses)
          entry->licenses_list   = string_split(core_info->licenses, "|");
+
+      /* core name and systems */
+      if (core_info->core_name && *core_info->core_name)
+         entry->core_name       = strdup(core_info->core_name);
+      if (core_info->systems && *core_info->systems)
+         entry->systems         = strdup(core_info->systems);
 
       /* Clean up */
       core_info_free_core_updater_info(core_info);
@@ -834,6 +864,8 @@ static bool core_updater_list_push_entry(
    /* Assign core info */
    list_entry->display_name     = entry->display_name;
    list_entry->description      = entry->description;
+   list_entry->core_name        = entry->core_name;
+   list_entry->systems          = entry->systems;
    list_entry->licenses_list    = entry->licenses_list;
    list_entry->is_experimental  = entry->is_experimental;
 

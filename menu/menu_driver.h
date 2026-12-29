@@ -906,6 +906,7 @@ void menu_cbs_simple_setup_poll(void);
 /* The core for the system @db at @i in its list, while @i is in it */
 bool menu_cbs_simple_setup_core(unsigned i, const char **db,
       const char **core);
+size_t menu_cbs_simple_system_name(const char *db, char *s, size_t len);
 /* 0: no scan, 1: scanning, 2: scanned */
 unsigned menu_cbs_simple_setup_scan(void);
 #ifdef HAVE_NETWORKING

@@ -487,6 +487,7 @@ extern const struct msg_hash_us_lbl_blob_s msg_hash_us_lbl_blob;
 #define MENU_ENUM_LABEL_SIMPLE_KEEP_GAME_STR (msg_hash_us_lbl_blob.m_MENU_ENUM_LABEL_SIMPLE_KEEP_GAME)
 #define MENU_ENUM_LABEL_SIMPLE_KEEP_CORE_STR (msg_hash_us_lbl_blob.m_MENU_ENUM_LABEL_SIMPLE_KEEP_CORE)
 #define MENU_ENUM_LABEL_SIMPLE_KEEP_NONE_STR (msg_hash_us_lbl_blob.m_MENU_ENUM_LABEL_SIMPLE_KEEP_NONE)
+#define MENU_ENUM_LABEL_SIMPLE_CORE_SYSTEM_STR (msg_hash_us_lbl_blob.m_MENU_ENUM_LABEL_SIMPLE_CORE_SYSTEM)
 #define MENU_ENUM_LABEL_SIMPLE_SETUP_STR (msg_hash_us_lbl_blob.m_MENU_ENUM_LABEL_SIMPLE_SETUP)
 #define MENU_ENUM_LABEL_SIMPLE_SETUP_START_STR (msg_hash_us_lbl_blob.m_MENU_ENUM_LABEL_SIMPLE_SETUP_START)
 #define MENU_ENUM_LABEL_SIMPLE_SETUP_SKIP_STR (msg_hash_us_lbl_blob.m_MENU_ENUM_LABEL_SIMPLE_SETUP_SKIP)
@@ -2364,6 +2365,7 @@ extern const struct msg_hash_us_lbl_blob_s msg_hash_us_lbl_blob;
 #define MENU_ENUM_LABEL_SIMPLE_KEEP_GAME_STR "simple_keep_game"
 #define MENU_ENUM_LABEL_SIMPLE_KEEP_CORE_STR "simple_keep_core"
 #define MENU_ENUM_LABEL_SIMPLE_KEEP_NONE_STR "simple_keep_none"
+#define MENU_ENUM_LABEL_SIMPLE_CORE_SYSTEM_STR "simple_core_system"
 #define MENU_ENUM_LABEL_SIMPLE_SETUP_STR "simple_setup"
 #define MENU_ENUM_LABEL_SIMPLE_SETUP_START_STR "simple_setup_start"
 #define MENU_ENUM_LABEL_SIMPLE_SETUP_SKIP_STR "simple_setup_skip"

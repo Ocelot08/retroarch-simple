@@ -5884,6 +5884,16 @@ static int action_ok_core_updater_list(const char *path,
       task_push_get_core_updater_list(core_list, false, true);
    }
 
+   /* The Simple menu's list has a system in its path, or none. It is
+    * filled in once the task ends, so start it at the top here */
+   if (menu_displaylist_simple_menu())
+   {
+      int ret = generic_action_ok_displaylist_push("", NULL,
+            label, type, idx, entry_idx, ACTION_OK_DL_CORE_UPDATER_LIST);
+      menu_state_get_ptr()->selection_ptr = 0;
+      return ret;
+   }
+
    return generic_action_ok_displaylist_push(
          path, NULL,
          label, type,
@@ -9445,22 +9455,116 @@ static int action_ok_simple_keep(const char *path,
 #define SIMPLE_SETUP_CORES   "3"
 #define SIMPLE_SETUP_DONE    "4"
 
-/* One core per system, by the system's database name. A placeholder
- * list, to be chosen */
-static const char *const simple_setup_cores[][2] = {
-   { "Nintendo - Game Boy",                            "gambatte" },
-   { "Nintendo - Game Boy Color",                      "gambatte" },
-   { "Nintendo - Game Boy Advance",                    "mgba" },
-   { "Nintendo - Nintendo Entertainment System",       "fceumm" },
-   { "Nintendo - Super Nintendo Entertainment System", "snes9x" },
-   { "Nintendo - Nintendo 64",                         "mupen64plus_next" },
-   { "Nintendo - Nintendo DS",                         "melonds" },
-   { "Sega - Master System - Mark III",                "genesis_plus_gx" },
-   { "Sega - Mega Drive - Genesis",                    "genesis_plus_gx" },
-   { "Sega - Game Gear",                               "genesis_plus_gx" },
-   { "Sony - PlayStation",                             "pcsx_rearmed" },
-   { "NEC - PC Engine - TurboGrafx 16",                "mednafen_pce_fast" },
-   { "Atari - 2600",                                   "stella" }
+/* The suggested core for a system, by its database name, in the order
+ * the Cores page lists them, with a short name where cutting the
+ * maker's off is not enough */
+static const char *const simple_setup_cores[][3] = {
+   { "Nintendo - Super Nintendo Entertainment System", "snes9x",
+      "Super Nintendo" },
+   { "Nintendo - Game Boy", "gambatte",
+      NULL },
+   { "Nintendo - Game Boy Color", "gambatte",
+      NULL },
+   { "Nintendo - Game Boy Advance", "mgba",
+      NULL },
+   { "Nintendo - Nintendo Entertainment System", "nestopia",
+      "NES" },
+   { "Nintendo - Family Computer Disk System", "nestopia",
+      "Famicom Disk System" },
+   { "Nintendo - Nintendo 64", "mupen64plus_next_gles3",
+      NULL },
+   { "Nintendo - Nintendo DS", "melondsds",
+      NULL },
+   { "Nintendo - Nintendo DS (Download Play)", "melondsds",
+      NULL },
+   { "Nintendo - Nintendo DSi", "melondsds",
+      NULL },
+   { "Nintendo - Nintendo DSi Decrypted", "melondsds",
+      NULL },
+   { "Nintendo - Nintendo DSi (Digital)", "melondsds",
+      NULL },
+   { "Nintendo - Nintendo 3DS", "azahar",
+      NULL },
+   { "Nintendo - Satellaview", "snes9x",
+      "Satellaview (Super Nintendo add-on)" },
+   { "Nintendo - Sufami Turbo", "snes9x",
+      "Sufami Turbo (Super Nintendo add-on)" },
+   { "Sega - Master System - Mark III", "genesis_plus_gx",
+      "Sega Master System" },
+   { "Sega - Mega Drive - Genesis", "genesis_plus_gx",
+      "Sega Genesis" },
+   { "Sega - Game Gear", "genesis_plus_gx",
+      "Game Gear" },
+   { "Sega - SG-1000", "genesis_plus_gx",
+      "Sega SG-1000" },
+   { "Sega - Mega-CD - Sega CD", "genesis_plus_gx",
+      "Sega CD" },
+   { "Sega - 32X", "picodrive",
+      "Sega 32X" },
+   { "Sega - PICO", "picodrive",
+      "Sega Pico" },
+   { "Sega - Saturn", "yabasanshiro",
+      "Sega Saturn" },
+   { "Sega - Dreamcast", "flycast",
+      "Dreamcast" },
+   { "Sega - Naomi", "flycast",
+      "Naomi" },
+   { "Sega - Naomi 2", "flycast",
+      "Naomi 2" },
+   { "Atomiswave", "flycast",
+      NULL },
+   { "Sony - PlayStation", "pcsx_rearmed",
+      NULL },
+   { "Sony - PlayStation 2", "armsx2",
+      NULL },
+   { "NEC - PC Engine - TurboGrafx 16", "mednafen_pce_fast",
+      "TurboGrafx-16" },
+   { "NEC - PC Engine CD - TurboGrafx-CD", "mednafen_pce_fast",
+      "TurboGrafx-CD" },
+   { "NEC - PC Engine SuperGrafx", "mednafen_supergrafx",
+      "SuperGrafx" },
+   { "NEC - PC-98", "np2kai",
+      NULL },
+   { "Atari - 2600", "stella",
+      "Atari 2600" },
+   { "Atari - 5200", "a5200",
+      "Atari 5200" },
+   { "Atari - Lynx", "handy",
+      "Atari Lynx" },
+   { "Atari - ST", "hatarib",
+      "Atari ST" },
+   { "Commodore - Amiga", "puae",
+      "Amiga" },
+   { "Commodore - CD32", "puae",
+      "Amiga CD32" },
+   { "Commodore - CDTV", "puae",
+      "Commodore CDTV" },
+   { "Commodore - 64", "vice_x64",
+      "Commodore 64" },
+   { "Microsoft - MSX", "bluemsx",
+      NULL },
+   { "Microsoft - MSX2", "bluemsx",
+      NULL },
+   { "DOS", "dosbox_pure",
+      NULL },
+   { "Amstrad - CPC", "cap32",
+      "Amstrad CPC" },
+   { "Sinclair - ZX Spectrum", "fuse",
+      NULL },
+   { "Coleco - ColecoVision", "gearcoleco",
+      NULL },
+   { "SNK - Neo Geo Pocket", "mednafen_ngp",
+      NULL },
+   { "SNK - Neo Geo Pocket Color", "mednafen_ngp",
+      NULL },
+   { "Bandai - WonderSwan", "mednafen_wswan",
+      NULL },
+   { "Bandai - WonderSwan Color", "mednafen_wswan",
+      NULL },
+   { "Arduboy Inc - Arduboy", "ardens",
+      NULL },
+   { "MAME", "mamearcade",
+      NULL }
 };
 
 /* 0: no scan, 1: scanning, 2: scanned */
@@ -9477,6 +9581,33 @@ bool menu_cbs_simple_setup_core(unsigned i, const char **db,
    *db   = simple_setup_cores[i][0];
    *core = simple_setup_cores[i][1];
    return true;
+}
+
+/* A system's plain name from its database's: "Nintendo - Game Boy" is
+ * "Game Boy", but "Atari - 7800" is "Atari 7800" */
+size_t menu_cbs_simple_system_name(const char *db, char *s, size_t len)
+{
+   size_t i;
+   const char *cut;
+   static const char *const makers[] = {
+      "Apple - ", "Atari - ", "Commodore - ", "Enterprise - ",
+      "FBNeo - ", "Sega - ", "Sharp - ", "Thomson - "
+   };
+
+   for (i = 0; i < ARRAY_SIZE(simple_setup_cores); i++)
+      if (     simple_setup_cores[i][2]
+            && string_is_equal(simple_setup_cores[i][0], db))
+         return strlcpy(s, simple_setup_cores[i][2], len);
+   if (!(cut = strstr(db, " - ")))
+      return strlcpy(s, db, len);
+   for (i = 0; i < ARRAY_SIZE(makers); i++)
+      if (string_starts_with(db, makers[i]))
+      {
+         strlcpy(s, db, MIN((size_t)(cut - db) + 1, len));
+         strlcat(s, cut + 2, len);
+         return strlen(s);
+      }
+   return strlcpy(s, cut + 3, len);
 }
 
 unsigned menu_cbs_simple_setup_scan(void)
@@ -9620,6 +9751,18 @@ void menu_cbs_simple_setup_download(void)
       if (file && !have && !again)
          action_ok_core_updater_download(file, NULL, 0, 0, 0);
    }
+}
+#endif
+
+#ifdef HAVE_NETWORKING
+/* A system on the Cores page: its cores, from the list already here */
+static int action_ok_simple_core_system(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   int ret = generic_action_ok_displaylist_push(path, NULL,
+         label, type, idx, entry_idx, ACTION_OK_DL_CORE_UPDATER_LIST);
+   menu_state_get_ptr()->selection_ptr = 0;
+   return ret;
 }
 #endif
 
@@ -11076,6 +11219,7 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
          {MENU_ENUM_LABEL_DOWNLOAD_CORE_CONTENT_DIRS,          action_ok_core_content_dirs_list},
          {MENU_ENUM_LABEL_DOWNLOAD_CORE_SYSTEM_FILES,          action_ok_core_system_files_list},
          {MENU_ENUM_LABEL_CORE_UPDATER_LIST,                   action_ok_core_updater_list},
+         {MENU_ENUM_LABEL_SIMPLE_CORE_SYSTEM,                  action_ok_simple_core_system},
          {MENU_ENUM_LABEL_UPDATE_INSTALLED_CORES,              action_ok_update_installed_cores},
 #if defined(ANDROID)
          {MENU_ENUM_LABEL_SWITCH_INSTALLED_CORES_PFD,          action_ok_switch_installed_cores_pfd},

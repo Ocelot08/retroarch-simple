@@ -34,7 +34,9 @@ More open, Interface, and Gamepad Mode with the touch gamepad.
 
 ## Done on the day of 29 Dec
 
-Not pushed. Checked in the Mac build; installed on the phone up to `901d231ec2`.
+Not pushed. Checked in the Mac build; installed on the
+phone (RA TESTER) up to `e094e1c32b`, where the menu was checked but no game
+started.
 
 - **Cores for playlists**: in Simple, a system's playlist with no core gets
   the suggested one if it is installed, or the only one there is for it. It
@@ -46,7 +48,7 @@ Not pushed. Checked in the Mac build; installed on the phone up to `901d231ec2`.
   bright picture has less contrast than before, by choice.
 - **Prompts** (Close Game and the like): the page under one stays still.
   Their corners are rounded as the cards are, and the question is set as a
-  section heading, apart from its answers (not yet on the phone).
+  section heading, apart from its answers.
 - **Highlights** on Games' covers and Systems' cards are rounded as they are,
   both in the highlight color.
 - **Box Art** is on Games under More, and no longer in Systems.
@@ -56,17 +58,17 @@ Not pushed. Checked in the Mac build; installed on the phone up to `901d231ec2`.
 - **Toggle Controls** (touch layout): offers a Right Analog Stick on gamepads
   that only have a left one. A control is offered and added once, also after
   it was moved. Sticks are added side by side. A control added before the
-  overlay was ever on the screen no longer gets lost. Not yet on the phone.
+  overlay was ever on the screen no longer gets lost.
 - **Gamepads for 17 more systems**, 20 in all, each edited, reset or deleted
   like the others. A game starts on its system's one unless another gamepad was
   chosen. This takes back the 10 Nov decision (`d265c2c505`) that a system's
   gamepad is only picked by an override. An app that is updated gets the new
   ones; ones that were deleted stay deleted. Reset Gamepad, in a game on its
-  system's gamepad, resets that one. Not yet on the phone, and the buttons were
+  system's gamepad, resets that one. The buttons were
   checked against the cores' documentation, not in each system's games.
 - **Bugs found by random input**: the runtime log and the on-screen keyboard
   read past the end of short strings (`63fe524b7e`); a gamepad's OK did nothing
-  on Reading Speed. Fixed; built, not yet on the phone.
+  on Reading Speed. Fixed.
 - **Mac test kit** (kept outside this repo): opens the menu's pages, presses
   each row in Touch and Gamepad Mode, then sends random input to a build that
   checks memory. It runs without internet.

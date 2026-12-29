@@ -37,7 +37,7 @@ Quick Setup opens the first time you start the app, and walks you through:
 
 You can run it again from **Help**. Games and BIOS files are not included.
 
-### Easy to understand, easy to find
+### Easy to understand, easy to find what you need
 
 Menus use plain names and put what matters most up front, so you spend less time
 in menus and more time playing.

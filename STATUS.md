@@ -51,6 +51,10 @@ Not pushed. Checked in the Mac build; installed on the phone up to `901d231ec2`.
 - **Get Missing Box Art** starts with Download for All Systems, which goes
   through the lists one after another. Cancelling one cancels the rest.
 - Games with no games leads with Add Folder's own Auto-scan folder row.
+- **Toggle Controls** (touch layout): offers a Right Analog Stick on gamepads
+  that only have a left one. A control is offered and added once, also after
+  it was moved. Sticks are added side by side. A control added before the
+  overlay was ever on the screen no longer gets lost. Not yet on the phone.
 - **Bugs found by random input**: the runtime log and the on-screen keyboard
   read past the end of short strings (`63fe524b7e`); a gamepad's OK did nothing
   on Reading Speed. Fixed; built, not yet on the phone.

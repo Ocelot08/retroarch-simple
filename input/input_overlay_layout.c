@@ -518,6 +518,27 @@ static bool input_overlay_page_has(const struct overlay *page,
    return false;
 }
 
+/* Something drawn on @page that sends what @desc does, wherever it is */
+static bool input_overlay_page_sends(const struct overlay *page,
+      const struct overlay_desc *desc)
+{
+   size_t i;
+   for (i = 0; i < page->size; i++)
+   {
+      const struct overlay_desc *d = &page->descs[i];
+      if (     d->type          == desc->type
+            && d->retro_key_idx == desc->retro_key_idx
+            && OVERLAY_HAS_IMAGE(&d->image)
+            && !memcmp(&d->button_mask, &desc->button_mask,
+                  sizeof(d->button_mask))
+            && (  !BIT256_GET(d->button_mask, RARCH_OVERLAY_NEXT)
+               || string_is_equal(d->next_index_name,
+                  desc->next_index_name)))
+         return true;
+   }
+   return false;
+}
+
 static bool input_overlay_page_alike(const struct overlay *a,
       const struct overlay *b)
 {
@@ -844,12 +865,14 @@ static void input_overlay_edit_return(void)
 
 
 /* A control that can be added: control @group of page @page, or only
- * its desc @desc when that is not negative */
+ * its desc @desc when that is not negative. A stick is added as the
+ * other one when @stick is that one's type. */
 typedef struct
 {
    size_t page;
    int desc;
    uint16_t group;
+   uint8_t stick;
 } input_overlay_addable_t;
 
 /* A row of the list of controls of the page shown: control @have of
@@ -860,6 +883,7 @@ typedef struct
    int16_t desc;
    uint16_t group;
    uint16_t have;
+   uint8_t stick;
 } input_overlay_layout_entry_t;
 
 static bool input_overlay_layout_entry(input_overlay_t *ol, unsigned i,
@@ -2011,13 +2035,15 @@ static bool input_overlay_layout_nth_other(input_overlay_t *ol,
       for (group = 1; ; group++)
       {
          size_t d;
-         bool any   = false;
-         bool shown = false;
-         bool have  = false;
+         bool any     = false;
+         bool shown   = false;
+         bool have    = false;
+         bool missing = false;
 
          for (d = 0; d < page->size && !have; d++)
          {
             size_t q;
+            bool sent = false;
             const struct overlay_desc *desc = &page->descs[d];
             if (desc->layout_group != group)
                continue;
@@ -2027,24 +2053,74 @@ static bool input_overlay_layout_nth_other(input_overlay_t *ol,
             /* On the active page, or listed from an earlier one */
             for (q = 0; q <= p && !have; q++)
                if (     (q == index || (q < p && q != index
-                        && input_overlay_page_alike(&ol->overlays[q], active)))
-                     && input_overlay_page_has(&ol->overlays[q], desc))
-                  have = true;
+                        && input_overlay_page_alike(&ol->overlays[q], active))))
+               {
+                  if (input_overlay_page_has(&ol->overlays[q], desc))
+                     have = true;
+                  if (input_overlay_page_sends(&ol->overlays[q], desc))
+                     sent = true;
+               }
+            if (OVERLAY_HAS_IMAGE(&desc->image) && !sent)
+               missing = true;
          }
          if (!any)
             break;
-         if (!shown || have)
+         /* Moved there, or added in the middle, it is still there */
+         if (!shown || have || !missing)
             continue;
          if (i-- == 0)
          {
             out->page  = p;
             out->group = group;
             out->desc  = -1;
+            out->stick = 0;
             return true;
          }
       }
    }
    return false;
+}
+
+/* The analog stick of @type drawn on @page, or 0 */
+static uint16_t input_overlay_layout_stick(struct overlay *page,
+      enum overlay_type type)
+{
+   size_t d;
+   input_overlay_layout_group(page);
+   for (d = 0; d < page->size; d++)
+      if (     page->descs[d].type == type
+            && OVERLAY_HAS_IMAGE(&page->descs[d].image))
+         return page->descs[d].layout_group;
+   return 0;
+}
+
+/* The stick of @type where no page of the shape of the one shown has
+ * it but one has the other, to be made from that */
+static bool input_overlay_layout_other_stick(input_overlay_t *ol,
+      enum overlay_type type, input_overlay_addable_t *out)
+{
+   size_t p;
+   enum overlay_type other = (type == OVERLAY_TYPE_ANALOG_RIGHT)
+      ? OVERLAY_TYPE_ANALOG_LEFT : OVERLAY_TYPE_ANALOG_RIGHT;
+
+   out->group = 0;
+   for (p = 0; p < ol->size; p++)
+   {
+      uint16_t group;
+      struct overlay *page = &ol->overlays[p];
+      if (!input_overlay_page_alike(page, ol->active))
+         continue;
+      if (input_overlay_layout_stick(page, type))
+         return false;
+      if (!out->group && (group = input_overlay_layout_stick(page, other)))
+      {
+         out->page  = p;
+         out->group = group;
+         out->desc  = -1;
+         out->stick = (uint8_t)type;
+      }
+   }
+   return out->group != 0;
 }
 
 static bool input_overlay_layout_same_buttons(const struct overlay_desc *a,
@@ -2146,7 +2222,8 @@ static struct
 static uint32_t input_overlay_loads;
 
 /* The controls of the page shown, then those of its other pages it
- * lacks, then each button of its D-pad and face buttons on its own */
+ * lacks, a stick none of them has, then each button of its D-pad and
+ * face buttons on its own */
 static void input_overlay_layout_list_make(input_overlay_t *ol)
 {
    unsigned i;
@@ -2173,6 +2250,7 @@ static void input_overlay_layout_list_make(input_overlay_t *ol)
       out[n].group = group;
       out[n].page  = (uint16_t)(ol->active - ol->overlays);
       out[n].desc  = -1;
+      out[n].stick = 0;
       n++;
    }
 
@@ -2183,6 +2261,20 @@ static void input_overlay_layout_list_make(input_overlay_t *ol)
       out[n].group = add.group;
       out[n].page  = (uint16_t)add.page;
       out[n].desc  = -1;
+      out[n].stick = 0;
+      n++;
+   }
+
+   for (i = 0; i < 2 && n < OVERLAY_LAYOUT_ENTRIES; i++)
+   {
+      if (!input_overlay_layout_other_stick(ol, i
+               ? OVERLAY_TYPE_ANALOG_RIGHT : OVERLAY_TYPE_ANALOG_LEFT, &add))
+         continue;
+      out[n].have  = 0;
+      out[n].group = add.group;
+      out[n].page  = (uint16_t)add.page;
+      out[n].desc  = -1;
+      out[n].stick = add.stick;
       n++;
    }
 
@@ -2194,6 +2286,7 @@ static void input_overlay_layout_list_make(input_overlay_t *ol)
       out[n].group = page->descs[d].layout_group;
       out[n].page  = (uint16_t)(ol->active - ol->overlays);
       out[n].desc  = (int16_t)d;
+      out[n].stick = 0;
       n++;
    }
 
@@ -2224,6 +2317,7 @@ static bool input_overlay_layout_add_entry(input_overlay_t *ol,
    add.page  = e->page;
    add.desc  = e->desc;
    add.group = e->group;
+   add.stick = e->stick;
    return input_overlay_layout_add_control(ol, &add);
 }
 
@@ -2255,6 +2349,10 @@ bool input_overlay_layout_control_get(unsigned i, char *s, size_t len,
    {
       if (e.have)
          input_overlay_layout_name(page, e.have, s, len);
+      else if (e.stick)
+         strlcpy(s, msg_hash_to_str(e.stick == OVERLAY_TYPE_ANALOG_RIGHT
+                  ? MSG_OVERLAY_CONTROL_RIGHT_STICK
+                  : MSG_OVERLAY_CONTROL_LEFT_STICK), len);
       else if (e.desc >= 0)
          input_overlay_layout_desc_name(
                &ol->overlays[e.page].descs[e.desc], s, len);
@@ -3747,6 +3845,7 @@ static bool input_overlay_layout_add_control(input_overlay_t *ol,
    unsigned dst;
    const struct overlay_desc *first = NULL;
    const struct overlay_desc *model = NULL;
+   struct overlay_desc want;
    float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
    float dx, dy;
    bool ret                = false;
@@ -3790,6 +3889,9 @@ static bool input_overlay_layout_add_control(input_overlay_t *ol,
       config_file_free(merged);
       return false;
    }
+   want = *first;
+   if (add.stick)
+      want.type = (enum overlay_type)add.stick;
    /* Where a page of its shape has it already, so they stay one;
     * else the middle of the screen, where nothing is meant to be */
    for (dst = 0; dst < ol->size && !model; dst++)
@@ -3800,7 +3902,7 @@ static bool input_overlay_layout_add_control(input_overlay_t *ol,
          continue;
       for (d = 0; d < page->size && !model; d++)
          if (     page->descs[d].layout_added
-               && input_overlay_layout_same_buttons(&page->descs[d], first))
+               && input_overlay_layout_same_buttons(&page->descs[d], &want))
             model = &page->descs[d];
    }
    if (model)
@@ -3810,8 +3912,16 @@ static bool input_overlay_layout_add_control(input_overlay_t *ol,
    }
    else
    {
-      dx = (0.5f - active->mod_x) / active->mod_w - (x0 + x1) * 0.5f;
-      dy = (0.5f - active->mod_y) / active->mod_h - (y0 + y1) * 0.5f;
+      /* Not scaled yet when it has not been on the screen */
+      /* The sticks side by side, not one on the other */
+      float at_x  = want.type == OVERLAY_TYPE_ANALOG_LEFT  ? 0.3f
+                  : want.type == OVERLAY_TYPE_ANALOG_RIGHT ? 0.7f : 0.5f;
+      float mid_x = active->mod_w > 0.0f
+         ? (at_x - active->mod_x) / active->mod_w : at_x;
+      float mid_y = active->mod_h > 0.0f
+         ? (0.5f - active->mod_y) / active->mod_h : 0.5f;
+      dx = mid_x - (x0 + x1) * 0.5f;
+      dy = mid_y - (y0 + y1) * 0.5f;
    }
 
    /* The page shown, and those of its shape, as moves and sizes carry
@@ -3833,8 +3943,26 @@ static bool input_overlay_layout_add_control(input_overlay_t *ol,
             added = page->descs[d].layout_added;
          if (     page != active
                && page->descs[d].layout_added
-               && input_overlay_layout_same_buttons(&page->descs[d], first))
+               && input_overlay_layout_same_buttons(&page->descs[d], &want))
             has = true;
+      }
+      /* A whole control not where the pack or the user has it already */
+      if (page != active && add.desc < 0 && !has)
+      {
+         has = true;
+         for (d = 0; d < from->size && has; d++)
+         {
+            if (     from->descs[d].layout_group != group
+                  || !OVERLAY_HAS_IMAGE(&from->descs[d].image))
+               continue;
+            want      = from->descs[d];
+            if (add.stick)
+               want.type = (enum overlay_type)add.stick;
+            has       = input_overlay_page_sends(page, &want);
+         }
+         want = *first;
+         if (add.stick)
+            want.type = (enum overlay_type)add.stick;
       }
       if (has)
          continue;
@@ -3867,7 +3995,17 @@ static bool input_overlay_layout_add_control(input_overlay_t *ol,
                   && string_starts_with(suffix, "_reach_"))
                continue;
             snprintf(key, sizeof(key), "overlay%u_desc%u%s", dst, to, suffix);
-            config_set_string(layout, key, entry->value);
+            if (add.stick && !*suffix && strchr(entry->value, ','))
+            {
+               char spec[256];
+               snprintf(spec, sizeof(spec), "%s%s",
+                     add.stick == OVERLAY_TYPE_ANALOG_RIGHT
+                     ? "analog_right" : "analog_left",
+                     strchr(entry->value, ','));
+               config_set_string(layout, key, spec);
+            }
+            else
+               config_set_string(layout, key, entry->value);
          }
 
          snprintf(key, sizeof(key), "overlay%u_desc%u_layout_x", dst, to);

@@ -2622,8 +2622,18 @@ static bool simple_run_behind(const simple_handle_t *sm)
            && (float)VIDEO_SCALE_W(vp.dims) >= full_w * 0.5f;
 }
 
+/* A system's list: not a history or Favorites, as the Systems list has */
+static bool simple_is_system_lpl(const char *path)
+{
+   return path
+      && !string_ends_with_size(path, "_history.lpl", strlen(path),
+            STRLEN_CONST("_history.lpl"))
+      && !string_is_equal(path_basename(path), FILE_PATH_CONTENT_FAVORITES);
+}
+
 static void simple_home_counts(simple_handle_t *sm)
 {
+   size_t i;
    settings_t *settings     = config_get_ptr();
    core_info_list_t *cores  = NULL;
    struct string_list *lpls = dir_list_new(
@@ -2631,7 +2641,11 @@ static void simple_home_counts(simple_handle_t *sm)
          false, false, false, false);
    const struct playlist_entry *entry = NULL;
 
-   sm->n_lists   = lpls ? (unsigned)lpls->size : 0;
+   /* The same ones as on Games */
+   sm->n_lists   = 0;
+   for (i = 0; lpls && i < lpls->size; i++)
+      if (simple_is_system_lpl(lpls->elems[i].data))
+         sm->n_lists++;
    if (lpls)
       dir_list_free(lpls);
    sm->n_cores   = core_info_get_list(&cores) && cores
@@ -2785,15 +2799,6 @@ static void simple_shelf_find(simple_handle_t *sm, unsigned k,
       }
    }
    free(data);
-}
-
-/* A system's list: not a history or Favorites, as the Systems list has */
-static bool simple_is_system_lpl(const char *path)
-{
-   return path
-      && !string_ends_with_size(path, "_history.lpl", strlen(path),
-            STRLEN_CONST("_history.lpl"))
-      && !string_is_equal(path_basename(path), FILE_PATH_CONTENT_FAVORITES);
 }
 
 /* Reads the next list for the number of games, if one is left */
@@ -3665,7 +3670,6 @@ static void simple_set_page(simple_handle_t *sm, bool simple_layout)
       MENU_ENUM_LABEL_DEFERRED_SIMPLE_GAME_CONTROLS_LIST,
       MENU_ENUM_LABEL_DEFERRED_SIMPLE_GAME_SCREEN_LIST,
       MENU_ENUM_LABEL_DEFERRED_SIMPLE_DOWNLOADS_LIST,
-      MENU_ENUM_LABEL_DEFERRED_SIMPLE_BOX_ART_LIST,
       MENU_ENUM_LABEL_DEFERRED_SIMPLE_KEEP_LIST,
       MENU_ENUM_LABEL_DEFERRED_SIMPLE_SETUP_LIST
    };
@@ -4217,6 +4221,16 @@ static void simple_find_heads(simple_handle_t *sm, const file_list_t *list)
       sm->head_name[0] = MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_OTHER_OPTIONS;
       return;
    }
+   /* All systems' box art, then room, then each one's */
+   if (list && list->size > 1 && string_is_equal(list->list[0].label,
+            MENU_ENUM_LABEL_SIMPLE_BOX_ART_ALL_STR))
+   {
+      sm->heads        = 1;
+      sm->head_row[0]  = 1;
+      sm->head_name[0] = MSG_UNKNOWN;
+      sm->head_h       = 0.0f;
+      return;
+   }
    if (sm->all != SIMPLE_ALL_NONE && list)
    {
       simple_find_all_heads(sm, list);
@@ -4244,7 +4258,8 @@ static const char *simple_heading(const simple_handle_t *sm, size_t i)
    unsigned k;
    for (k = 0; k < sm->heads; k++)
       if (sm->head_row[k] == i)
-         return msg_hash_to_str(sm->head_name[k]);
+         return sm->head_name[k] == MSG_UNKNOWN ? ""
+            : msg_hash_to_str(sm->head_name[k]);
    return NULL;
 }
 
@@ -5206,7 +5221,7 @@ static void simple_home_note(const simple_handle_t *sm, const char *label,
    if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_GAMES_STR))
    {
       if (sm->n_lists)
-         snprintf(s, len, "%u LIST%s", sm->n_lists,
+         snprintf(s, len, "%u SYSTEM%s", sm->n_lists,
                sm->n_lists == 1 ? "" : "S");
       else
          strlcpy(s, "ADD GAMES", len);
@@ -5653,8 +5668,8 @@ static void simple_draw_start(simple_handle_t *sm, gfx_display_t *p_disp,
             y0 + (SIMPLE_START_BELOW - 4.0f) * k * s + h * 0.5f, h);
    }
    simple_text(sm, SIMPLE_FONT_WORD, word, x,
-         y0 + SIMPLE_START_TITLE * k * s, dims, sm->accent,
-         TEXT_ALIGN_LEFT);
+         y0 + SIMPLE_START_TITLE * k * s, dims,
+         sm->games_empty ? sm->accent : SIMPLE_COL_FG, TEXT_ALIGN_LEFT);
    simple_wrap(sm, SIMPLE_FONT_FULL, simple_start_copy(sm),
          w - 2.0f * x, text, sizeof(text));
    p = text;
@@ -5834,21 +5849,33 @@ static void simple_draw_card_sys(simple_handle_t *sm, gfx_display_t *p_disp,
          fan[n_fan++] = f;
    for (f = n_fan; f-- > 0 && !sm->art_off; )
    {
-      float fx = cx + pad + (float)f * SIMPLE_FAN_STEP * k * s;
-      float fw = SIMPLE_FAN_W * k * s;
-      float fh = SIMPLE_FAN_H * k * s;
+      /* Whole pixels, so that covers and corners meet */
+      float fx = (float)(int)(cx + pad
+            + (float)f * SIMPLE_FAN_STEP * k * s + 0.5f);
+      float fw = (float)(int)(SIMPLE_FAN_W * k * s + 0.5f);
+      float fh = (float)(int)(SIMPLE_FAN_H * k * s + 0.5f);
+      float fy = (float)(int)(top + pad + (top + pad < 0.0f ? -0.5f : 0.5f));
       if (retro_atomic_load_acquire_int(&sc->thumb[fan[f]].status)
             != GFX_THUMBNAIL_STATUS_AVAILABLE)
          continue;
       simple_cover_draw(sm, p_disp, userdata, dims,
             SIMPLE_SHELVES + 1 + fan[f],
-            (unsigned)(i % SIMPLE_SYS_CARDS), fx, top + pad, fw, fh);
-      simple_round(sm, p_disp, userdata, dims, fx, top + pad, fw, fh,
+            (unsigned)(i % SIMPLE_SYS_CARDS), fx, fy, fw, fh);
+      simple_round(sm, p_disp, userdata, dims, fx, fy, fw, fh,
             SIMPLE_R_ROW * k, SIMPLE_COL_TILE);
-      /* A line of the card's grey sets it off the cover under it */
+      /* A line of the card's grey sets it off the cover under it, whose
+       * part still to be seen is rounded as a whole one is */
       if (f + 1 < n_fan)
-         simple_quad(sm, p_disp, userdata, dims, fx + fw, top + pad,
-               2.0f * s, fh, SIMPLE_COL_TILE);
+      {
+         float gap = (float)(int)(2.0f * s + 0.5f);
+         float r   = (float)(int)(SIMPLE_R_ROW * k * s + 0.5f);
+         simple_quad(sm, p_disp, userdata, dims, fx + fw, fy, gap, fh,
+               SIMPLE_COL_TILE);
+         simple_corner(sm, p_disp, userdata, dims, 0, fx + fw + gap, fy, r,
+               SIMPLE_COL_TILE);
+         simple_corner(sm, p_disp, userdata, dims, 2, fx + fw + gap,
+               fy + fh - r, r, SIMPLE_COL_TILE);
+      }
    }
 
    lines = simple_wrap(sm, SIMPLE_FONT_FULL, name, cw - 2.0f * pad, text,

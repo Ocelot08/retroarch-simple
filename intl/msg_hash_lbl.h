@@ -1920,6 +1920,10 @@ MSG_HASH(
    "simple_box_art"
    )
 MSG_HASH(
+   MENU_ENUM_LABEL_SIMPLE_BOX_ART_ALL,
+   "simple_box_art_all"
+   )
+MSG_HASH(
    MENU_ENUM_LABEL_SIMPLE_DOWNLOADS_MORE,
    "simple_downloads_more"
    )

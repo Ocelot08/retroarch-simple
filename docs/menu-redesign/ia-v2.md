@@ -18,7 +18,7 @@
 5. **The Game menu has a Home row**, for bigger changes during a game.
 6. **Keeping changes is asked, not found in a menu** (see Keeping changes).
 7. **Two menu modes, one structure.** Touch mode (full screen) and gamepad mode (condensed into the game screen's box above the touch gamepad). A **Menu Mode** setting picks Touch, Gamepad or Auto.
-8. **Quick Setup is reached from the Classic Main Menu**, since Simple is not the default, and from Help › Getting Started in Simple.
+8. **Quick Setup is reached from the Classic Main Menu**, since Simple is not the default, and from Help › Quick Setup in Simple.
 9. **Art only where there's a game.** The art header is used on Home (the last game), Games and its lists, a game's detail page and the Game menu pages. Settings, Downloads and Help have plain headers.
 
 ## Visual rules
@@ -153,7 +153,7 @@ Settings
 
 ```
 Help
-├─ Getting Started             reruns Quick Setup
+├─ Quick Setup                 sets up again: menu, games folder, cores
 ├─ How to Open the Menu ›      shown on the gamepad; change the method
 ├─ Something's Not Working ›   Controller, Picture, Sound, Game won't start, This Device,
 │                              Save a Log File, Reset All Settings (whole-screen question)

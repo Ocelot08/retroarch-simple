@@ -9886,16 +9886,16 @@ static const struct
       PARSE_ACTION, MSG_UNKNOWN },
    { DISPLAYLIST_SIMPLE_INTERFACE_LIST, MENU_ENUM_LABEL_MENU_ENABLE_KIOSK_MODE,
       PARSE_ONLY_BOOL, MSG_UNKNOWN },
-   { DISPLAYLIST_SIMPLE_INTERFACE_LIST, MENU_ENUM_LABEL_MENU_LAYOUT,
-      PARSE_ONLY_UINT, MSG_UNKNOWN },
    { DISPLAYLIST_SIMPLE_INTERFACE_LIST, MENU_ENUM_LABEL_MENU_SIMPLE_COLOR,
       PARSE_ONLY_UINT, MSG_UNKNOWN },
    { DISPLAYLIST_SIMPLE_INTERFACE_LIST, MENU_ENUM_LABEL_MENU_SIMPLE_LIGHT_MODE,
       PARSE_ONLY_BOOL, MSG_UNKNOWN },
-   { DISPLAYLIST_SIMPLE_INTERFACE_LIST, MENU_ENUM_LABEL_MENU_SIMPLE_GAMEPAD_MODE,
-      PARSE_ONLY_BOOL, MSG_UNKNOWN },
    { DISPLAYLIST_SIMPLE_INTERFACE_LIST, MENU_ENUM_LABEL_THUMBNAILS,
       PARSE_ONLY_UINT, MSG_UNKNOWN },
+   { DISPLAYLIST_SIMPLE_INTERFACE_LIST, MENU_ENUM_LABEL_MENU_LAYOUT,
+      PARSE_ONLY_UINT, MSG_UNKNOWN },
+   { DISPLAYLIST_SIMPLE_INTERFACE_LIST, MENU_ENUM_LABEL_MENU_SIMPLE_GAMEPAD_MODE,
+      PARSE_ONLY_BOOL, MSG_UNKNOWN },
    { DISPLAYLIST_SIMPLE_GAME_CONTROLS_LIST, MENU_ENUM_LABEL_INPUT_OVERLAY_ENABLE,
       PARSE_ONLY_BOOL, MSG_UNKNOWN },
    { DISPLAYLIST_SIMPLE_GAME_CONTROLS_LIST, MENU_ENUM_LABEL_OVERLAY_LAYOUT_PROFILE_LOAD,
@@ -10436,93 +10436,62 @@ static unsigned menu_displaylist_simple_cores(file_list_t *list,
 }
 #endif
 
-/* Quick Setup's page for the step in @step (menu_cbs_ok.c) */
+/* The rows of Quick Setup's page for @step; what is over them is the
+ * driver's to draw (menu_cbs_ok.c) */
 static unsigned menu_displaylist_simple_setup(file_list_t *list,
-      settings_t *settings, const char *step)
+      const char *step)
 {
-   unsigned count = 0;
-
-#define SETUP_ROW(e) \
-   do { \
-      if (menu_entries_append(list, \
-               msg_hash_to_str(MENU_ENUM_LABEL_VALUE_##e), \
-               MENU_ENUM_LABEL_##e##_STR, MENU_ENUM_LABEL_##e, \
-               MENU_SETTING_ACTION, 0, 0, NULL)) \
-         count++; \
-   } while (0)
-
-   if (string_is_equal(step, "2"))
+   unsigned i;
+   char word[64];
+   unsigned count                 = 0;
+   const menu_simple_setup_t *page = menu_cbs_simple_setup_page(step);
+   static const struct
    {
-      SETUP_ROW(SIMPLE_SETUP_FOLDER);
-      SETUP_ROW(SIMPLE_SETUP_NEXT);
-   }
-   else if (string_is_equal(step, "3"))
-   {
-      unsigned i;
-      const char *db   = NULL;
-      const char *core = NULL;
-      unsigned found   = 0;
-      bool missing     = false;
-      bool listed      = true;
-      char lpl[PATH_MAX_LENGTH];
-      char row[NAME_MAX_LENGTH];
-
-      if (menu_cbs_simple_setup_scan() == 1)
-         SETUP_ROW(SIMPLE_SETUP_WAIT);
-      /* The systems found, each with its core */
-      for (i = 0; menu_cbs_simple_setup_core(i, &db, &core); i++)
-      {
-         const char *state = "";
-         fill_pathname_join_special(lpl,
-               settings->paths.directory_playlist, db, sizeof(lpl));
-         strlcat(lpl, ".lpl", sizeof(lpl));
-         if (!path_is_valid(lpl))
-            continue;
-         found++;
-#ifdef HAVE_NETWORKING
-         {
-            bool have = false;
-            if (!menu_cbs_simple_setup_file(core, &have))
-               listed = false;
-            else if (have)
-               state  = msg_hash_to_str(
-                     MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_HAVE);
-            else
-            {
-               state   = msg_hash_to_str(
-                     MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_GET);
-               missing = true;
-            }
-         }
-#endif
-         snprintf(row, sizeof(row), "%s: %s %s", db, core, state);
-         if (menu_entries_append(list, row, "", MENU_ENUM_LABEL_NO_ITEMS,
-                  MENU_INFO_MESSAGE, 0, 0, NULL))
-            count++;
-      }
-      if (!found && menu_cbs_simple_setup_scan() != 1)
-         if (menu_entries_append(list, msg_hash_to_str(
-                  MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_NONE), "",
-                  MENU_ENUM_LABEL_NO_ITEMS, MENU_INFO_MESSAGE, 0, 0, NULL))
-            count++;
-      if (found && !listed)
-         if (menu_entries_append(list, msg_hash_to_str(
-                  MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_LISTING), "",
-                  MENU_ENUM_LABEL_NO_ITEMS, MENU_INFO_MESSAGE, 0, 0, NULL))
-            count++;
-#ifdef HAVE_NETWORKING
-      if (missing)
-         SETUP_ROW(SIMPLE_SETUP_CORES);
-#endif
-      SETUP_ROW(SIMPLE_SETUP_NEXT);
-   }
-   else if (string_is_equal(step, "4"))
-      SETUP_ROW(SIMPLE_SETUP_GAMES);
-   else
-      SETUP_ROW(SIMPLE_SETUP_START);
-   if (!string_is_equal(step, "4"))
-      SETUP_ROW(SIMPLE_SETUP_SKIP);
+      const char *step;
+      enum msg_hash_enums value;
+      enum msg_hash_enums label;
+   } rows[] = {
+#define SETUP_ROW(s, e) \
+      { s, MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_##e, \
+         MENU_ENUM_LABEL_SIMPLE_SETUP_##e }
+      SETUP_ROW("1", TOUCH),
+      SETUP_ROW("1", CONTROLLER),
+      SETUP_ROW("1", SKIP),
+      SETUP_ROW("2", FOLDER),
+      SETUP_ROW("2", NO_GAMES),
+      SETUP_ROW("2", BACK),
+      SETUP_ROW("3", CORES),
+      SETUP_ROW("3", LATER),
+      SETUP_ROW("3", BACK),
+      SETUP_ROW("bios", BIOS),
+      SETUP_ROW("bios", BACK),
+      SETUP_ROW("4", DONE),
+      SETUP_ROW("4", BACK)
 #undef SETUP_ROW
+   };
+
+   for (i = 0; i < ARRAY_SIZE(rows); i++)
+   {
+      if (!string_is_equal(rows[i].step, step))
+         continue;
+      strlcpy(word, msg_hash_to_str(rows[i].value), sizeof(word));
+      if (rows[i].label == MENU_ENUM_LABEL_SIMPLE_SETUP_CORES)
+      {
+         if (!page->cores)
+            continue;
+         if (page->cores == 1)
+            strlcpy(word, msg_hash_to_str(
+                     MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_CORES_ONE),
+                  sizeof(word));
+         else
+            snprintf(word, sizeof(word), msg_hash_to_str(
+                     MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_CORES),
+                  page->cores);
+      }
+      if (menu_entries_append(list, word, msg_hash_to_str(rows[i].label),
+               rows[i].label, MENU_SETTING_ACTION, 0, 0, NULL))
+         count++;
+   }
    return count;
 }
 
@@ -10908,15 +10877,6 @@ unsigned menu_displaylist_build_list(
                   MENU_ENUM_LABEL_SIMPLE_SETUP_STR,
                   MENU_ENUM_LABEL_SIMPLE_SETUP,
                   MENU_SETTING_ACTION, 0, 0, NULL))
-            count++;
-         if (menu_entries_append(list,
-                  msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_CLASSIC),
-                  MENU_ENUM_LABEL_SIMPLE_CLASSIC_STR,
-                  MENU_ENUM_LABEL_SIMPLE_CLASSIC,
-                  MENU_SETTING_ACTION, 0, 0, NULL))
-            count++;
-         if (MENU_DISPLAYLIST_PARSE_SETTINGS_ENUM(list,
-                  MENU_ENUM_LABEL_MENU_SIMPLE_GAMEPAD_MODE, PARSE_ONLY_BOOL, false) == 0)
             count++;
          if (menu_entries_append(list,
                   msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_ABOUT),
@@ -13939,10 +13899,8 @@ unsigned menu_displaylist_build_list(
                {MENU_ENUM_LABEL_QUIT_ON_CLOSE_CONTENT,                                 PARSE_ONLY_UINT,   true},
                {MENU_ENUM_LABEL_MENU_REMEMBER_SELECTION,                               PARSE_ONLY_UINT,   true},
                {MENU_ENUM_LABEL_MENU_STARTUP_PAGE,                                     PARSE_ONLY_UINT,   true},
-               {MENU_ENUM_LABEL_MENU_LAYOUT,                                           PARSE_ONLY_UINT,   true},
                {MENU_ENUM_LABEL_MENU_SIMPLE_COLOR,                                     PARSE_ONLY_UINT,   true},
                {MENU_ENUM_LABEL_MENU_SIMPLE_LIGHT_MODE,                                PARSE_ONLY_BOOL,   true},
-               {MENU_ENUM_LABEL_MENU_SIMPLE_GAMEPAD_MODE,                              PARSE_ONLY_BOOL,   true},
                {MENU_ENUM_LABEL_CONFIRM_QUIT,                                          PARSE_ONLY_BOOL,   true},
                {MENU_ENUM_LABEL_CONFIRM_CLOSE,                                         PARSE_ONLY_BOOL,   true},
                {MENU_ENUM_LABEL_CONFIRM_RESET,                                         PARSE_ONLY_BOOL,   true},
@@ -13988,6 +13946,8 @@ unsigned menu_displaylist_build_list(
                {MENU_ENUM_LABEL_APPICON_SETTINGS,                                      PARSE_ONLY_STRING_OPTIONS, false},
                {MENU_ENUM_LABEL_USER_LANGUAGE,                                         PARSE_ONLY_UINT,   true},
                {MENU_ENUM_LABEL_MENU_DRIVER,                                           PARSE_ONLY_STRING_OPTIONS, true},
+               {MENU_ENUM_LABEL_MENU_LAYOUT,                                           PARSE_ONLY_UINT,   true},
+               {MENU_ENUM_LABEL_MENU_SIMPLE_GAMEPAD_MODE,                              PARSE_ONLY_BOOL,   true},
             };
 
             for (i = 0; i < ARRAY_SIZE(build_list); i++)
@@ -19597,8 +19557,7 @@ static bool menu_displaylist_ctl_internal(
 #endif
          case DISPLAYLIST_SIMPLE_SETUP_LIST:
             menu_entries_clear(info->list);
-            count = menu_displaylist_simple_setup(info->list, settings,
-                  info->path);
+            count = menu_displaylist_simple_setup(info->list, info->path);
             info->flags |= MD_FLAG_NEED_REFRESH | MD_FLAG_NEED_PUSH;
             break;
          case DISPLAYLIST_SAVING_SETTINGS_LIST:

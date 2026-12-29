@@ -905,6 +905,8 @@ void menu_cbs_simple_setup_open(void);
 /* Not opened by itself again */
 void menu_cbs_simple_setup_seen(void);
 void menu_cbs_simple_setup_poll(void);
+/* Lists a scan made get the core for their system */
+void menu_cbs_simple_cores_due(void);
 
 #define MENU_SIMPLE_SETUP_LINES 48
 

@@ -5334,7 +5334,7 @@ static int menu_displaylist_parse_load_content_settings(
 }
 
 /* Simple layout's Game menu: what is used most, then the Quick Menu's
- * other rows, which the simple driver puts under More Options */
+ * other rows under More, once it is open */
 static unsigned menu_displaylist_parse_simple_game_menu(
       file_list_t *list, settings_t *settings)
 {
@@ -5424,6 +5424,12 @@ static unsigned menu_displaylist_parse_simple_game_menu(
 
    /* The Quick Menu's own list, less what is above already, so that a
     * row added to it is here too */
+   if (menu_entries_append(list,
+            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_PLAYING_MORE),
+            MENU_ENUM_LABEL_SIMPLE_PLAYING_MORE_STR,
+            MENU_ENUM_LABEL_SIMPLE_PLAYING_MORE,
+            MENU_SETTING_ACTION, 0, 0, NULL))
+      count++;
    from = list->size;
    if (menu_displaylist_parse_load_content_settings(list,
             settings, false) > 0)
@@ -5440,6 +5446,15 @@ static unsigned menu_displaylist_parse_simple_game_menu(
                file_list_pop(list, NULL);
                break;
             }
+   /* No More without rows for it */
+   if (list->size == from)
+   {
+      file_list_pop(list, NULL);
+      return count - 1;
+   }
+   if (!menu_displaylist_simple_is_open(MENU_ENUM_LABEL_SIMPLE_PLAYING_MORE))
+      while (list->size > from)
+         file_list_pop(list, NULL);
    count += (unsigned)(list->size - from);
 
    return count;
@@ -9980,7 +9995,8 @@ static const enum msg_hash_enums simple_opens[] = {
    MENU_ENUM_LABEL_SIMPLE_SCREEN_MORE,
    MENU_ENUM_LABEL_SIMPLE_SOUND_MORE,
    MENU_ENUM_LABEL_SIMPLE_ACCOUNTS_MORE,
-   MENU_ENUM_LABEL_SIMPLE_GAMES_MORE
+   MENU_ENUM_LABEL_SIMPLE_GAMES_MORE,
+   MENU_ENUM_LABEL_SIMPLE_PLAYING_MORE
 };
 static unsigned simple_open = 0;
 
@@ -10509,6 +10525,14 @@ static unsigned menu_displaylist_simple_games_more(file_list_t *list,
       settings_t *settings)
 {
    unsigned count = 0;
+#ifdef HAVE_NETWORKING
+   if (menu_entries_append(list,
+            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_BOX_ART),
+            MENU_ENUM_LABEL_SIMPLE_BOX_ART_STR,
+            MENU_ENUM_LABEL_SIMPLE_BOX_ART,
+            MENU_SETTING_ACTION, 0, 0, NULL))
+      count++;
+#endif
    if (menu_entries_append(list,
             msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_BROWSE_FILES),
             MENU_ENUM_LABEL_SIMPLE_BROWSE_FILES_STR,
@@ -20843,17 +20867,8 @@ static bool menu_displaylist_ctl_internal(
                         MENU_ENUM_LABEL_NO_PLAYLISTS,
                         MENU_SETTING_NO_ITEM, 0, 0, NULL);
 
-               /* Simple: the systems, then Box Art and Edit Game Lists.
+               /* Simple: the systems, then Edit Game Lists.
                 * RetroArch's other rows here are all on Games already. */
-#ifdef HAVE_NETWORKING
-               if (     !is_horizontal && menu_driver_layout_simple()
-                     && menu_entries_append(info->list,
-                        msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_BOX_ART),
-                        MENU_ENUM_LABEL_SIMPLE_BOX_ART_STR,
-                        MENU_ENUM_LABEL_SIMPLE_BOX_ART,
-                        MENU_SETTING_ACTION, 0, 0, NULL))
-                  count++;
-#endif
                if (     !is_horizontal
                      && menu_driver_layout_simple()
                      && !settings->bools.kiosk_mode_enable)

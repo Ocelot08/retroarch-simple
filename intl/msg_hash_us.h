@@ -33447,7 +33447,15 @@ MSG_HASH(
    )
 MSG_HASH(
    MENU_ENUM_SUBLABEL_SIMPLE_GAMES_MORE,
-   "Browse Files, Load Core, Explore, contentless cores, images, music, video and discs."
+   "Box Art, Browse Files, Load Core, Explore, contentless cores, images, music, video and discs."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_PLAYING_MORE,
+   "More"
+   )
+MSG_HASH(
+   MENU_ENUM_SUBLABEL_SIMPLE_PLAYING_MORE,
+   "Everything else for this game."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_GAME_MENU,
@@ -33815,7 +33823,7 @@ MSG_HASH(
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_CORES,
-   "Downloading your cores"
+   "Cores for your games"
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_CORES,
@@ -33960,10 +33968,6 @@ MSG_HASH(
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_UPDATE_SLANG,
    "Slang Shaders"
-   )
-MSG_HASH(
-   MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_MORE_OPTIONS,
-   "More Options"
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_OTHER_DOWNLOADS,

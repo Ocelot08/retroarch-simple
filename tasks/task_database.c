@@ -5200,6 +5200,7 @@ end:
    }
 
 #if defined(HAVE_MENU)
+   menu_cbs_simple_cores_due();
    /* When creating playlists, the playlist tabs of
     * any active menu driver must be refreshed */
    if (   

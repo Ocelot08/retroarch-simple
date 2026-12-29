@@ -17,8 +17,7 @@ Help, Quick Setup's first step and Cancel, Games, Add Folder, Downloads with
 More open, Interface, and Gamepad Mode with the touch gamepad.
 
 - **In-game menu and paused Home** (`d9c4636f0c`): the game's name and picture
-  at the top, tapped to resume; the options that were behind More are lower
-  on the same page.
+  at the top, tapped to resume.
 - **Add Folder and Cores** (`00fc0c5d9d`): pages of their own, in Simple only.
   Cores is a list of systems, each with its cores, the suggested one first.
 - **Quick Setup** (`cb26d102e8`): the final four steps and the BIOS reminder.
@@ -26,12 +25,27 @@ More open, Interface, and Gamepad Mode with the touch gamepad.
   Interface.
 - **Downloads, Systems, headings** (`a5aa16fb9c`): Downloads is in new groups,
   with System Files and Content Downloader under More; Back from both goes to
-  Downloads. Systems has Box Art, and a system with no covers has an empty
+  Downloads. A system with no covers has an empty
   card. The four All pages have headings, in RetroArch's own order. Lists end
   above the "Extracting" message. More room at the top in Gamepad Mode.
 - **Simple's options stay in Simple** (`46b489fc7b`): XMB and Ozone show the
   same rows as RetroArch before the redesign. On Android, "fullscreen over
   notch" goes back to what it was when Simple is left.
+
+## Done on the day of 29 Dec
+
+Not pushed. Checked in the Mac build; the APK is built, not yet installed.
+
+- **Cores for playlists**: in Simple, a system's playlist with no core gets
+  the suggested one if it is installed, or the only one there is for it. It
+  runs after a scan, after a core is downloaded, and at the first start for
+  lists that are there already. A core set by hand is kept, and so is a list
+  set back to none. With several cores and no suggested one, nothing is set.
+- **In-game menu**: a softer fade over the game's picture, the name on one
+  line, and the last options under More, which opens in place. Text over a
+  bright picture has less contrast than before, by choice.
+- **Box Art** is on Games under More, and no longer in Systems.
+- **Quick Setup**: shorter copy; step 3 is "Cores for your games".
 
 ## To test on the phone
 

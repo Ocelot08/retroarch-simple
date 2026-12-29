@@ -27,13 +27,23 @@ controls you can arrange yourself.
 
 ### Get started quickly
 
-Quick Setup opens the first time you start the app, and walks you through:
+Quick Setup opens the first time you start the app. It's four short steps:
 
 1. **Your menu:** touchscreen or controller.
 2. **Your games:** pick a folder, and your games are found and sorted by system.
 3. **Your emulators:** it suggests one (a "core") for each system it found, and
-   downloads them for you.
-4. **Anything missing:** it tells you if a system needs extra BIOS files.
+   downloads any you don't have.
+4. **Play:** your games are ready. If a system needs extra BIOS files, it tells
+   you first.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/simple-menu/quick-setup.png" width="200" alt="Step 1: What kind of menu layout? Touchscreen or Controller"><br>1. Your menu</td>
+    <td align="center"><img src="docs/simple-menu/quick-setup-games.png" width="200" alt="Step 2: Where are your games? Choose games folder"><br>2. Your games</td>
+    <td align="center"><img src="docs/simple-menu/quick-setup-cores.png" width="200" alt="Step 3: Cores for your games, for the 10 systems found"><br>3. Your emulators</td>
+    <td align="center"><img src="docs/simple-menu/quick-setup-done.png" width="200" alt="Step 4: You're all set, 370 games in 10 systems are ready to play"><br>4. Play</td>
+  </tr>
+</table>
 
 You can run it again from **Help**. Games and BIOS files are not included.
 

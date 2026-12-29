@@ -20,6 +20,11 @@ Release 0.1.0 (29 Dec) is on GitHub, built from `54e58ff7e8` and signed with
 `ra-tester.keystore`. `test_simple_menu.sh` passed with it on the phone. A
 first start on a phone with no RetroArch files has not been tried.
 
+Quick Setup was run through on the phone (29 Dec) with cores already
+installed: it scanned 1,909 files, found the same 370 games in 10 systems,
+and changed no list. Its Cores step still says "I'll do it later" when there
+is nothing to download. Downloading cores from it was not tried.
+
 ## Done on the night of 28 to 29 Dec
 
 Pushed 29 Dec. Checked in a Mac build against the build before. On

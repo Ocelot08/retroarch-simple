@@ -386,7 +386,7 @@ typedef struct simple_handle
    size_t cover_row;
    unsigned cover_at;
    bool games;                      /* the Games page */
-   bool games_empty;                /* no games: Add Folder leads */
+   bool games_empty;                /* no games: Auto-scan leads */
    bool add_page;                   /* Add Folder's own page */
    bool cores;                      /* the Cores page or a system's */
    size_t cores_seen;               /* installed when it was last drawn */
@@ -4291,15 +4291,6 @@ static void simple_check_open(simple_handle_t *sm, menu_list_t *menu_list,
       sm->open_idx = (size_t)-1;
 }
 
-/* The copy under the row that leads: Games' without games, or Add
- * Folder's */
-static const char *simple_start_copy(const simple_handle_t *sm)
-{
-   return msg_hash_to_str(sm->add_page
-         ? MENU_ENUM_LABEL_VALUE_SIMPLE_AUTO_SCAN_COPY
-         : MENU_ENUM_LABEL_VALUE_SIMPLE_START_HERE);
-}
-
 /* Which of @count names row @row shows, @ms after names began to change,
  * and how faded it is. Without @fade a name changes at once. */
 static unsigned simple_cycle_item(double ms, unsigned row, unsigned count,
@@ -4697,16 +4688,20 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
       else if (sm->cover_at >= sm->n_covers[sm->row_shelf[selection]])
          sm->cover_at = sm->n_covers[sm->row_shelf[selection]] - 1;
    }
-   sm->games_empty = sm->games && size && string_is_equal(
-         list->list[0].label, MENU_ENUM_LABEL_SIMPLE_ADD_GAMES_STR);
+   sm->games_empty = sm->games && size && (
+            string_is_equal(list->list[0].label,
+               MENU_ENUM_LABEL_SCAN_DIRECTORY_STR)
+         || string_is_equal(list->list[0].label,
+               MENU_ENUM_LABEL_SIMPLE_ADD_GAMES_STR));
    sm->add_page    = sm->add_page && size && string_is_equal(
          list->list[0].label, MENU_ENUM_LABEL_SCAN_DIRECTORY_STR);
    if (sm->games_empty || sm->add_page)
    {
       char text[512];
       sm->start_lines = simple_wrap(sm, SIMPLE_FONT_FULL,
-            simple_start_copy(sm), sm->box_w - 2.0f * SIMPLE_GUTTER
-            * sm->scale, text, sizeof(text));
+            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_AUTO_SCAN_COPY),
+            sm->box_w - 2.0f * SIMPLE_GUTTER * sm->scale,
+            text, sizeof(text));
       if (sm->start_lines > (sm->gamepad ? 2u : 3u))
          sm->start_lines = sm->gamepad ? 2 : 3;
    }
@@ -5638,9 +5633,9 @@ static void simple_draw_tile(simple_handle_t *sm, unsigned dims,
    }
 }
 
-/* With no games: START HERE over Add Folder and a line of copy, which
- * together are the row's tap target and focus. Add Folder's page has its
- * first row so, without the heading. */
+/* Auto-scan folder and its copy, which together are the row's tap target
+ * and focus: first on Add Folder's page, and on Games with no games, there
+ * under START HERE. */
 static void simple_draw_start(simple_handle_t *sm, gfx_display_t *p_disp,
       void *userdata, unsigned dims, float top, const char *word,
       bool selected)
@@ -5668,9 +5663,10 @@ static void simple_draw_start(simple_handle_t *sm, gfx_display_t *p_disp,
             y0 + (SIMPLE_START_BELOW - 4.0f) * k * s + h * 0.5f, h);
    }
    simple_text(sm, SIMPLE_FONT_WORD, word, x,
-         y0 + SIMPLE_START_TITLE * k * s, dims,
-         sm->games_empty ? sm->accent : SIMPLE_COL_FG, TEXT_ALIGN_LEFT);
-   simple_wrap(sm, SIMPLE_FONT_FULL, simple_start_copy(sm),
+         y0 + SIMPLE_START_TITLE * k * s, dims, SIMPLE_COL_FG,
+         TEXT_ALIGN_LEFT);
+   simple_wrap(sm, SIMPLE_FONT_FULL, msg_hash_to_str(
+               MENU_ENUM_LABEL_VALUE_SIMPLE_AUTO_SCAN_COPY),
          w - 2.0f * x, text, sizeof(text));
    p = text;
    for (r = 0; r < sm->start_lines && *p; r++)

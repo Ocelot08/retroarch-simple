@@ -10669,7 +10669,7 @@ unsigned menu_displaylist_build_list(
             };
 
             /* Recent and Favorites only with a game in them. With no
-             * games anywhere, Add Folder leads. */
+             * games anywhere, Add Folder's Auto-scan leads. */
             playlist_t *recent = g_defaults.content_history;
             playlist_t *favs   = g_defaults.content_favorites;
             bool any_recent    = recent && playlist_size(recent) > 0;
@@ -10696,9 +10696,15 @@ unsigned menu_displaylist_build_list(
 
             if (add_first)
                if (menu_entries_append(list,
+#ifdef HAVE_LIBRETRODB
+                        msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_AUTO_SCAN),
+                        MENU_ENUM_LABEL_SCAN_DIRECTORY_STR,
+                        MENU_ENUM_LABEL_SCAN_DIRECTORY,
+#else
                         msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_ADD_GAMES),
                         MENU_ENUM_LABEL_SIMPLE_ADD_GAMES_STR,
                         MENU_ENUM_LABEL_SIMPLE_ADD_GAMES,
+#endif
                         MENU_SETTING_ACTION, 0, 0, NULL))
                   count++;
 

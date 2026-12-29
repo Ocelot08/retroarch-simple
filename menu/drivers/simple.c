@@ -51,6 +51,7 @@
 #include "../../command.h"
 #include "../../input/input_driver.h"
 #include "../../input/input_osk.h"
+#include "../../ui/ui_companion_driver.h"
 #include "../menu_setting.h"
 #include "../../setting_list.h"
 #include "../../msg_hash_lbl_str.h"
@@ -78,7 +79,7 @@ bool android_animations_removed(void);
 #define SIMPLE_CRUMB_SHARE    0.45f
 #define SIMPLE_DESIGN_WIDTH   360.0f
 #define SIMPLE_GUTTER         22.0f
-#define SIMPLE_HEADS          8
+#define SIMPLE_HEADS          16
 #define SIMPLE_HEAD_GAP       20.0f
 /* The Settings page's notes name in turn what is behind each row. In
  * milliseconds: before the first change, and again after a touch or a
@@ -107,7 +108,7 @@ bool android_animations_removed(void);
  * the dark one, keeping each colour's contrast with the page. */
 typedef struct
 {
-   uint32_t bg, below, fg, muted, dim, line, sheet, select, tile, fan;
+   uint32_t bg, below, fg, muted, dim, line, sheet, select, tile;
 } simple_palette_t;
 
 static const simple_palette_t simple_dark = {
@@ -115,16 +116,14 @@ static const simple_palette_t simple_dark = {
    0x7B818FFF,                      /* 4.5:1 on the page */
    0x2F333DFF, 0x20232BFF,
    0x4A5060FF,                      /* selected text */
-   0x1E2128FF,                      /* a cover without art */
-   0x2F333DFF                       /* a fan's cover without art */
+   0x1E2128FF                       /* a cover without art */
 };
 static const simple_palette_t simple_light = {
    0xEEF0F4FF, 0xE2E5EBFF, 0x0E1014FF, 0x4F5563FF,
    0x6B707CFF,                      /* 4.6:1 on the page */
    0xD3D7DFFF, 0xFFFFFFFF,
    0xC9CDF0FF,
-   0xFAFBFCFF,                      /* a little lighter than the page */
-   0xDDE1E8FF
+   0xFAFBFCFF                       /* a little lighter than the page */
 };
 /* Set as each frame is laid out */
 static const simple_palette_t *simple_pal = &simple_dark;
@@ -185,7 +184,6 @@ static const simple_palette_t *simple_pal = &simple_dark;
 #define SIMPLE_FAN_H          70.0f
 #define SIMPLE_FAN_STEP       34.0f
 #define SIMPLE_SYS_CARDS      16           /* in view at once, at most */
-#define SIMPLE_COL_FAN        (simple_pal->fan)
 /* Quick Setup: a question, copy, a line for each system or two cards,
  * and its rows at the bottom. The gaps and cards are for a phone's
  * page; Gamepad Mode's are smaller. */
@@ -218,6 +216,16 @@ enum simple_font
    SIMPLE_FONT_LAST
 };
 
+/* RetroArch's full lists that have headings here */
+enum simple_all
+{
+   SIMPLE_ALL_NONE = 0,
+   SIMPLE_ALL_CONTROLS,
+   SIMPLE_ALL_LIBRARY,
+   SIMPLE_ALL_SAVING,
+   SIMPLE_ALL_INTERFACE
+};
+
 /* All in dp */
 typedef struct simple_metrics
 {
@@ -247,7 +255,7 @@ static const simple_metrics_t simple_short = {
 static const simple_metrics_t simple_gamepad = {
    { 17.0f, 20.0f, 9.5f, 22.0f, 14.0f, 18.0f, 10.0f, 14.0f },
    20.0f, 40.0f, 30.0f, 40.0f, 34.0f,
-   96.0f, 46.0f, 66.0f, 88.0f };
+   104.0f, 46.0f, 74.0f, 96.0f };
 
 /* The highlight, as enum menu_simple_color: 6:1 or more on the dark
  * page, and deeper shades, 4.5:1 or more, on the light one */
@@ -475,7 +483,7 @@ typedef struct simple_handle
    bool opts_color;         /* the highlight's */
    bool downloads;          /* the Downloads page */
    bool headed;             /* a page with sections */
-   bool all_ui;             /* All Interface Settings */
+   enum simple_all all;     /* RetroArch's own list of a Settings page */
    bool more_opens;         /* the More row does so in place */
    bool more_open;
    bool settings_page;
@@ -2365,9 +2373,17 @@ static void simple_scroll(simple_handle_t *sm, const file_list_t *list,
    if (     selection != sm->last_selection
          && !sm->dragging && !sm->bouncing && size)
    {
+      float head = 0.0f;
+      size_t k;
+      /* A heading comes with its row, but not under a finger: pages share
+       * the scroll, so one can open with its first heading out of view */
+      if (sm->gamepad || sm->keys || !selection)
+         for (k = 0; k < sm->heads; k++)
+            if (sm->head_row[k] == selection)
+               head = sm->head_h;
       simple_entry_rect(sm, selection, &top, &h);
-      if (top < view_t)
-         sm->scroll_y -= view_t - top;
+      if (top - head < view_t)
+         sm->scroll_y -= view_t - (top - head);
       else if (top + h > bottom)
          sm->scroll_y += top + h - bottom;
       /* Buttons have no other way to the room at the end */
@@ -3663,8 +3679,22 @@ static void simple_set_page(simple_handle_t *sm, bool simple_layout)
          MENU_ENUM_LABEL_ADD_CONTENT_LIST_STR);
    sm->cores     = simple_layout && string_is_equal(label,
          MENU_ENUM_LABEL_DEFERRED_CORE_UPDATER_LIST_STR);
-   sm->all_ui    = simple_layout && string_is_equal(label, msg_hash_to_str(
-            MENU_ENUM_LABEL_DEFERRED_USER_INTERFACE_SETTINGS_LIST));
+   sm->all       = SIMPLE_ALL_NONE;
+   if (simple_layout)
+   {
+      if (string_is_equal(label, msg_hash_to_str(
+                  MENU_ENUM_LABEL_DEFERRED_INPUT_SETTINGS_LIST)))
+         sm->all = SIMPLE_ALL_CONTROLS;
+      else if (string_is_equal(label, msg_hash_to_str(
+                  MENU_ENUM_LABEL_DEFERRED_PLAYLIST_SETTINGS_LIST)))
+         sm->all = SIMPLE_ALL_LIBRARY;
+      else if (string_is_equal(label, msg_hash_to_str(
+                  MENU_ENUM_LABEL_DEFERRED_SAVING_SETTINGS_LIST)))
+         sm->all = SIMPLE_ALL_SAVING;
+      else if (string_is_equal(label, msg_hash_to_str(
+                  MENU_ENUM_LABEL_DEFERRED_USER_INTERFACE_SETTINGS_LIST)))
+         sm->all = SIMPLE_ALL_INTERFACE;
+   }
    sm->setup     = simple_layout && string_is_equal(label,
          MENU_ENUM_LABEL_DEFERRED_SIMPLE_SETUP_LIST_STR);
    if (sm->add_page || sm->cores)
@@ -3736,6 +3766,328 @@ static void simple_log_state(simple_handle_t *sm, menu_list_t *menu_list,
    }
 }
 
+/* Headings in RetroArch's own full lists, whose order stays as it is. A row
+ * not named here is in the group of the one above. */
+static void simple_find_all_heads(simple_handle_t *sm, const file_list_t *list)
+{
+   size_t i, j;
+   enum msg_hash_enums last = MSG_UNKNOWN;
+   static const struct
+   {
+      enum simple_all page;
+      enum msg_hash_enums row;
+      enum msg_hash_enums head;
+   } rows[] = {
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_RETROPAD_BINDS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONTROLLER },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_CONTROLLERS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONTROLLER },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_TURBO_FIRE_SETTINGS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONTROLLER },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_HOTKEY_BINDS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONTROLLER },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_MENU_SETTINGS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONTROLLER },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_SENSOR_SETTINGS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONTROLLER },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_HAPTIC_FEEDBACK_SETTINGS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONTROLLER },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_MAX_USERS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONTROLLER },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_CONFIRM_QUIT,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONFIRMATIONS },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_CONFIRM_CLOSE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONFIRMATIONS },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_CONFIRM_RESET,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONFIRMATIONS },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_AUTO_MOUSE_GRAB,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_MOUSE },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_AUTO_GAME_FOCUS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_MOUSE },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_AUTODETECT_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONTROLLER_SETUP },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_REMAP_BINDS_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONTROLLER_SETUP },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_REMAP_SORT_BY_CONTROLLER_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONTROLLER_SETUP },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_PAUSE_ON_DISCONNECT,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONTROLLER_SETUP },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_ASSIGN_PORTS_ON_BUTTON_PRESS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONTROLLER_SETUP },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_ASSIGN_PORTS_KEYBOARD,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONTROLLER_SETUP },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_ROTATION,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_DPAD },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_SOCD_HORIZONTAL,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_DPAD },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_SOCD_VERTICAL,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_DPAD },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_ICADE_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_KEYBOARD },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_SMALL_KEYBOARD_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_KEYBOARD },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_KEYBOARD_GAMEPAD_MAPPING_TYPE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_KEYBOARD },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_DESCRIPTOR_LABEL_SHOW,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_BUTTON_NAMES },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_DESCRIPTOR_HIDE_UNBOUND,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_BUTTON_NAMES },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_BUTTON_AXIS_THRESHOLD,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_STICKS },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_TRIGGER_FULL_RANGE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_STICKS },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_ANALOG_DEADZONE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_STICKS },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_TOUCH_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_TOUCH },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_PREFER_FRONT_TOUCH,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_TOUCH },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_TOUCH_SCALE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_TOUCH },
+#if defined(UDEV_TOUCH_SUPPORT)
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_TOUCH_VMOUSE_POINTER,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_TOUCH },
+#endif
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_BIND_TIMEOUT,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SETTING_BUTTONS },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_BIND_HOLD,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SETTING_BUTTONS },
+#if defined(ANDROID)
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_ANDROID_INPUT_DISCONNECT_WORKAROUND,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_STYLUS },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_STYLUS_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_STYLUS },
+#endif
+#if defined(HAVE_DINPUT) || defined(HAVE_WINRAWINPUT)
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_NOWINKEY_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_INPUT_SYSTEM },
+#endif
+#if defined(_WIN32) && defined(HAVE_WINRAWINPUT)
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_WINRAW_XINPUT_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_INPUT_SYSTEM },
+#endif
+#if defined(ANDROID)
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_BLOCK_TIMEOUT,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_INPUT_SYSTEM },
+#endif
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_JOYPAD_BACKGROUND,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_INPUT_SYSTEM },
+#if defined(_WIN32) && defined(HAVE_WINRAWINPUT)
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_KEYBOARD_BACKGROUND,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_INPUT_SYSTEM },
+#endif
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_POLL_TYPE_BEHAVIOR,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_INPUT_SYSTEM },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_DRIVER,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_INPUT_SYSTEM },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_JOYPAD_DRIVER,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_INPUT_SYSTEM },
+#if defined(ANDROID)
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_SELECT_PHYSICAL_KEYBOARD,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_KEYBOARD },
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_ANDROID_SYSTEM_KEYBOARD,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_KEYBOARD },
+#endif
+#if defined(HAVE_SDL3)
+      { SIMPLE_ALL_CONTROLS, MENU_ENUM_LABEL_INPUT_SDL3_SYSTEM_KEYBOARD,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_KEYBOARD },
+#endif
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_PLAYLIST_MANAGER_LIST,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_GAME_LISTS },
+#if defined(HAVE_NETWORKING)
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_NETWORK_ON_DEMAND_THUMBNAILS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_BOX_ART },
+#endif
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_PLAYLIST_USE_FILENAME,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_BOX_ART },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_PLAYLIST_ALLOW_NON_PNG,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_BOX_ART },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_MENU_SINGLECLICK_PLAYLISTS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_HISTORY },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_HISTORY_LIST_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_HISTORY },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_CONTENT_HISTORY_SIZE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_HISTORY },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_CONTENT_FAVORITES_SIZE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_HISTORY },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_OZONE_TRUNCATE_PLAYLIST_NAME,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_NAMES },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_OZONE_SORT_AFTER_TRUNCATE_PLAYLIST_NAME,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_NAMES },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_PLAYLIST_SORT_ALPHABETICAL,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_NAMES },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_PLAYLIST_PORTABLE_PATHS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_EDITING },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_PLAYLIST_ENTRY_RENAME,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_EDITING },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_PLAYLIST_ENTRY_REMOVE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_EDITING },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_PLAYLIST_SHOW_INLINE_CORE_NAME,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_LIST_DETAILS },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_PLAYLIST_SHOW_HISTORY_ICONS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_LIST_DETAILS },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_PLAYLIST_SHOW_ENTRY_IDX,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_LIST_DETAILS },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_PLAYLIST_SHOW_SUBLABELS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_LIST_DETAILS },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_PLAYLIST_FUZZY_ARCHIVE_MATCH,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SCANNING },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_SCAN_WITHOUT_CORE_MATCH,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SCANNING },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_SCAN_SERIAL_AND_CRC,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SCANNING },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_CONTENT_RUNTIME_LOG,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_PLAY_TIME },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_CONTENT_RUNTIME_LOG_AGGREGATE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_PLAY_TIME },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_PLAYLIST_USE_OLD_FORMAT,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_LIST_FILES },
+      { SIMPLE_ALL_LIBRARY, MENU_ENUM_LABEL_PLAYLIST_COMPRESSION,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_LIST_FILES },
+#if HAVE_CLOUDSYNC
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_CLOUD_SYNC_SETTINGS,
+         MENU_ENUM_LABEL_VALUE_CLOUD_SYNC_SETTINGS },
+#endif
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_SORT_SAVEFILES_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SAVE_FILES },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_SORT_SAVEFILES_BY_CONTENT_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SAVE_FILES },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_SAVEFILES_IN_CONTENT_DIR_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SAVE_FILES },
+#if defined(HAVE_COMPRESSION)
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_SAVE_FILE_COMPRESSION,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SAVE_FILES },
+#endif
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_AUTOSAVE_INTERVAL,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SAVE_FILES },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_BLOCK_SRAM_OVERWRITE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SAVE_FILES },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_SORT_SAVESTATES_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SAVE_STATES },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_SORT_SAVESTATES_BY_CONTENT_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SAVE_STATES },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_SAVESTATES_IN_CONTENT_DIR_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SAVE_STATES },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_SAVESTATE_AUTO_SAVE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SAVE_STATES },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_SAVESTATE_AUTO_LOAD,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SAVE_STATES },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_REPLAY_AUTO_INDEX,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_REPLAYS },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_REPLAY_MAX_KEEP,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_REPLAYS },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_REPLAY_CHECKPOINT_INTERVAL,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_REPLAYS },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_SORT_SCREENSHOTS_BY_CONTENT_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SCREENSHOTS },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_SCREENSHOTS_IN_CONTENT_DIR_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SCREENSHOTS },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_VIDEO_GPU_SCREENSHOT,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SCREENSHOTS },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_CONTENT_RUNTIME_LOG,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_PLAY_TIME },
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_CONTENT_RUNTIME_LOG_AGGREGATE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_PLAY_TIME },
+#if defined(HAVE_COMPRESSION) && defined(HAVE_RZSTD)
+      { SIMPLE_ALL_SAVING, MENU_ENUM_LABEL_SAVE_COMPRESSION_CODEC,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_COMPRESSION },
+#endif
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MENU_SETTINGS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_MENU },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MENU_VIEWS_SETTINGS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_MENU },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_INPUT_MENU_SETTINGS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_MENU },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_ONSCREEN_NOTIFICATIONS_SETTINGS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_MENU },
+#if defined(HAVE_OVERLAY)
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_ONSCREEN_OVERLAY_SETTINGS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_MENU },
+#endif
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MENU_FILE_BROWSER_SETTINGS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_MENU },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_PAUSE_LIBRETRO,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_PAUSING },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_PAUSE_NONACTIVE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_PAUSING },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_PAUSE_ON_DISCONNECT,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_PAUSING },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MENU_SAVESTATE_RESUME,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_RESUMING },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MENU_INSERT_DISK_RESUME,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_RESUMING },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_QUIT_ON_CLOSE_CONTENT,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_RESUMING },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MENU_REMEMBER_SELECTION,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_OPENING },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MENU_STARTUP_PAGE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_OPENING },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MENU_SIMPLE_COLOR,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_APPEARANCE },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MENU_SIMPLE_LIGHT_MODE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_APPEARANCE },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_CONFIRM_QUIT,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONFIRMATIONS },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_CONFIRM_CLOSE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONFIRMATIONS },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_CONFIRM_RESET,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_CONFIRMATIONS },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_NAVIGATION_WRAPAROUND,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_ACCESS },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_SHOW_ADVANCED_SETTINGS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_ACCESS },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MENU_ENABLE_KIOSK_MODE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_ACCESS },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_THREADED_DATA_RUNLOOP_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_PERFORMANCE },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_THREAD_PREFER_FAST_CORES,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_PERFORMANCE },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_VIDEO_THREAD_PRIORITY,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_PERFORMANCE },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MAIN_THREAD_PRIORITY,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_PERFORMANCE },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MENU_SCREENSAVER_TIMEOUT,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SCREENSAVER },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MENU_SCREENSAVER_ANIMATION,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_SCREENSAVER },
+#if !TARGET_OS_OSX
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_VIDEO_DISABLE_COMPOSITION,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_DESKTOP },
+#endif
+#if defined(HAVE_COMPANION_WIMP)
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_UI_COMPANION_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_DESKTOP },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_UI_COMPANION_START_ON_BOOT,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_DESKTOP },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_DESKTOP_MENU_ENABLE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_DESKTOP },
+#endif
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_APPICON_SETTINGS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_GENERAL },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_USER_LANGUAGE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_GENERAL },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MENU_DRIVER,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_GENERAL },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MENU_LAYOUT,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_FORMAT },
+      { SIMPLE_ALL_INTERFACE, MENU_ENUM_LABEL_MENU_SIMPLE_GAMEPAD_MODE,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_FORMAT }
+   };
+
+   for (i = 0; i < list->size && sm->heads < SIMPLE_HEADS; i++)
+      for (j = 0; j < ARRAY_SIZE(rows); j++)
+      {
+         if (     rows[j].page != sm->all || rows[j].head == last
+               || !string_is_equal(list->list[i].label,
+                  msg_hash_to_str(rows[j].row)))
+            continue;
+         last                        = rows[j].head;
+         sm->head_row[sm->heads]     = i;
+         sm->head_name[sm->heads++]  = last;
+         break;
+      }
+}
+
 /* Headings for groups of rows, on Downloads and the Settings pages. A row
  * named here starts its group, if it is not in it already. */
 static void simple_find_heads(simple_handle_t *sm, const file_list_t *list)
@@ -3747,10 +4099,18 @@ static void simple_find_heads(simple_handle_t *sm, const file_list_t *list)
          MENU_ENUM_LABEL_VALUE_SIMPLE_NAME_CORES },
       { MENU_ENUM_LABEL_CORE_UPDATER_LIST,
          MENU_ENUM_LABEL_VALUE_SIMPLE_NAME_CORES },
-      { MENU_ENUM_LABEL_DOWNLOAD_CORE_SYSTEM_FILES,
-         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_FILES_ART },
-      { MENU_ENUM_LABEL_SIMPLE_BOX_ART,
-         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_FILES_ART },
+      { MENU_ENUM_LABEL_UPDATE_CHEATS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_OTHER_DOWNLOADS },
+      { MENU_ENUM_LABEL_UPDATE_DATABASES,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_OTHER_DOWNLOADS },
+      { MENU_ENUM_LABEL_UPDATE_OVERLAYS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_OTHER_DOWNLOADS },
+      { MENU_ENUM_LABEL_UPDATE_CG_SHADERS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_OTHER_DOWNLOADS },
+      { MENU_ENUM_LABEL_UPDATE_GLSL_SHADERS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_OTHER_DOWNLOADS },
+      { MENU_ENUM_LABEL_UPDATE_SLANG_SHADERS,
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_OTHER_DOWNLOADS },
       { MENU_ENUM_LABEL_UPDATE_CORE_INFO_FILES,
          MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_UPDATE_FILES },
       { MENU_ENUM_LABEL_UPDATE_ASSETS,
@@ -3849,18 +4209,9 @@ static void simple_find_heads(simple_handle_t *sm, const file_list_t *list)
       sm->head_name[0] = MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_OTHER_OPTIONS;
       return;
    }
-   if (sm->all_ui && list)
+   if (sm->all != SIMPLE_ALL_NONE && list)
    {
-      /* The Simple menu's own, last in RetroArch's list */
-      for (i = 0; i < list->size; i++)
-         if (string_is_equal(list->list[i].label,
-                  MENU_ENUM_LABEL_MENU_LAYOUT_STR))
-         {
-            sm->heads        = 1;
-            sm->head_row[0]  = i;
-            sm->head_name[0] = MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_FORMAT;
-            break;
-         }
+      simple_find_all_heads(sm, list);
       return;
    }
    if (!sm->headed || !list)
@@ -5013,7 +5364,7 @@ static void simple_draw_detail_band(simple_handle_t *sm,
    /* As Home's Continue: the note above, the name under it */
    float title_y  = band - (sm->gamepad ? 18.0f : 40.0f) * s;
    float above    = (sm->m->font[SIMPLE_FONT_TITLE] * 0.55f
-         + (sm->gamepad ? 8.0f : 16.0f)) * s;
+         + 16.0f) * s;
    float sub_y    = title_y - above;
    uint32_t clear = SIMPLE_COL_BG & 0xFFFFFF00;
    bool art       = !sm->art_off && sm->detail_art_path[0]
@@ -5210,13 +5561,6 @@ static void simple_outline(simple_handle_t *sm, gfx_display_t *p_disp,
 
 /* A card's or a start's: Gamepad Mode's, or a quiet one for a controller
  * in touch mode */
-static void simple_ring(simple_handle_t *sm, gfx_display_t *p_disp,
-      void *userdata, unsigned dims, float x, float y, float w, float h)
-{
-   simple_outline(sm, p_disp, userdata, dims, x, y, w, h, 1.5f,
-         sm->gamepad ? sm->accent : SIMPLE_COL_DIM);
-}
-
 /* A cover without art: its name, wrapped, and its system under it */
 static void simple_draw_tile(simple_handle_t *sm, unsigned dims,
       const simple_cover_t *cv, float x, float y, float w, float h)
@@ -5454,7 +5798,6 @@ static void simple_draw_card_sys(simple_handle_t *sm, gfx_display_t *p_disp,
    float line_h           = sm->m->font[SIMPLE_FONT_FULL] * 1.2f * s;
    simple_sys_card_t *sc  = &sm->sys_cards[i % SIMPLE_SYS_CARDS];
    bool mine              = sc->row == i;
-   bool none;
    const char *name       = (mine && sc->name[0]) ? sc->name : word;
    const char *p;
 
@@ -5463,40 +5806,27 @@ static void simple_draw_card_sys(simple_handle_t *sm, gfx_display_t *p_disp,
    simple_round(sm, p_disp, userdata, dims, cx, top, cw, h,
          SIMPLE_R_CARD * k, SIMPLE_COL_BG);
    if (selected && (sm->gamepad || sm->keys))
-      simple_ring(sm, p_disp, userdata, dims, cx, top, cw, h);
+      simple_outline(sm, p_disp, userdata, dims, cx, top, cw, h, 1.5f,
+            sm->accent);
 
-   /* Only covers with art, each over the one to its right: an image
-    * that would not load is left out. Without any, one image stands for
-    * the system, with its initial if there were images. */
+   /* Only covers with art, once they are there, each over the one to its
+    * right: an image that would not load is left out. Without any, the
+    * space stays empty. */
    for (f = 0; mine && f < sc->n_art; f++)
       if (retro_atomic_load_acquire_int(&sc->thumb[f].status)
             != GFX_THUMBNAIL_STATUS_MISSING)
          fan[n_fan++] = f;
-   none = !n_fan;
-   if (none)
-      n_fan = 1;
    for (f = n_fan; f-- > 0 && !sm->art_off; )
    {
       float fx = cx + pad + (float)f * SIMPLE_FAN_STEP * k * s;
       float fw = SIMPLE_FAN_W * k * s;
       float fh = SIMPLE_FAN_H * k * s;
-      if (     !none
-            && retro_atomic_load_acquire_int(&sc->thumb[fan[f]].status)
-               == GFX_THUMBNAIL_STATUS_AVAILABLE)
-         simple_cover_draw(sm, p_disp, userdata, dims,
-               SIMPLE_SHELVES + 1 + fan[f],
-               (unsigned)(i % SIMPLE_SYS_CARDS), fx, top + pad, fw, fh);
-      else
-         simple_quad(sm, p_disp, userdata, dims, fx, top + pad, fw, fh,
-               SIMPLE_COL_FAN);
-      if (none && mine && sc->n_art)
-      {
-         char initial[8];
-         simple_initial(name, initial, sizeof(initial));
-         simple_text(sm, SIMPLE_FONT_FULL, initial, fx + fw * 0.5f,
-               top + pad + fh * 0.5f, dims, SIMPLE_COL_MUTED,
-               TEXT_ALIGN_CENTER);
-      }
+      if (retro_atomic_load_acquire_int(&sc->thumb[fan[f]].status)
+            != GFX_THUMBNAIL_STATUS_AVAILABLE)
+         continue;
+      simple_cover_draw(sm, p_disp, userdata, dims,
+            SIMPLE_SHELVES + 1 + fan[f],
+            (unsigned)(i % SIMPLE_SYS_CARDS), fx, top + pad, fw, fh);
       simple_round(sm, p_disp, userdata, dims, fx, top + pad, fw, fh,
             SIMPLE_R_ROW * k, SIMPLE_COL_TILE);
       /* A line of the card's grey sets it off the cover under it */

@@ -9912,12 +9912,6 @@ static const struct
    { DISPLAYLIST_SIMPLE_GAME_SCREEN_LIST, MENU_ENUM_LABEL_ORIENTATION_LOCK,
       PARSE_ONLY_UINT, MSG_UNKNOWN },
 #endif
-#if defined(HAVE_COMPRESSION) && !defined(HAVE_MIST)
-   { DISPLAYLIST_SIMPLE_DOWNLOADS_LIST, MENU_ENUM_LABEL_DOWNLOAD_CORE_SYSTEM_FILES,
-      PARSE_NONE, MENU_ENUM_LABEL_VALUE_SIMPLE_NAME_SYSTEM_FILES },
-#endif
-   { DISPLAYLIST_SIMPLE_DOWNLOADS_LIST, MENU_ENUM_LABEL_SIMPLE_BOX_ART,
-      PARSE_NONE, MENU_ENUM_LABEL_VALUE_SIMPLE_BOX_ART },
 #ifdef HAVE_NETWORKING
    { DISPLAYLIST_SIMPLE_BOX_ART_LIST, MENU_ENUM_LABEL_PL_THUMBNAILS_UPDATER_LIST,
       PARSE_NONE, MENU_ENUM_LABEL_VALUE_SIMPLE_NAME_GET_ART },
@@ -10089,45 +10083,20 @@ void menu_displaylist_simple_close_all(void)
 }
 
 #if defined(HAVE_NETWORKING) && !defined(HAVE_LAKKA)
-/* What the Online Updater has that Downloads does not, with its own
- * conditions, files to update under short names and settings last */
-static unsigned menu_displaylist_parse_simple_downloads_more(
-      file_list_t *list, settings_t *settings)
+/* The files Downloads has on its page, with the Online Updater's own
+ * conditions */
+static unsigned menu_displaylist_parse_simple_downloads_other(
+      file_list_t *list)
 {
    unsigned count = 0;
+#ifdef HAVE_COMPRESSION
 #if defined(HAVE_CG) || defined(HAVE_GLSL) || defined(HAVE_SLANG) || defined(HAVE_HLSL)
    gfx_ctx_flags_t flags;
    flags.flags = 0;
    video_context_driver_get_flags(&flags);
 #endif
 
-   if (menu_entries_append(list,
-            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DOWNLOAD_CORE_CONTENT),
-            MENU_ENUM_LABEL_DOWNLOAD_CORE_CONTENT_DIRS_STR, MENU_ENUM_LABEL_DOWNLOAD_CORE_CONTENT_DIRS,
-            MENU_SETTING_ACTION, 0, 0, NULL))
-      count++;
-#ifdef HAVE_COMPRESSION
-#ifdef HAVE_UPDATE_CORE_INFO
-   if (     settings->bools.menu_show_core_updater
-         && menu_entries_append(list,
-            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_UPDATE_CORE_INFO),
-            MENU_ENUM_LABEL_UPDATE_CORE_INFO_FILES_STR, MENU_ENUM_LABEL_UPDATE_CORE_INFO_FILES,
-            MENU_SETTING_ACTION, 0, 0, NULL))
-      count++;
-#endif
-#ifdef HAVE_UPDATE_ASSETS
-   if (menu_entries_append(list,
-            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_UPDATE_ASSETS),
-            MENU_ENUM_LABEL_UPDATE_ASSETS_STR, MENU_ENUM_LABEL_UPDATE_ASSETS,
-            MENU_SETTING_ACTION, 0, 0, NULL))
-      count++;
-#endif
 #if !defined(_3DS)
-   if (menu_entries_append(list,
-            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_UPDATE_PROFILES),
-            MENU_ENUM_LABEL_UPDATE_AUTOCONFIG_PROFILES_STR, MENU_ENUM_LABEL_UPDATE_AUTOCONFIG_PROFILES,
-            MENU_SETTING_ACTION, 0, 0, NULL))
-      count++;
    if (menu_entries_append(list,
             msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_UPDATE_CHEATS),
             MENU_ENUM_LABEL_UPDATE_CHEATS_STR, MENU_ENUM_LABEL_UPDATE_CHEATS,
@@ -10167,6 +10136,52 @@ static unsigned menu_displaylist_parse_simple_downloads_more(
             MENU_SETTING_ACTION, 0, 0, NULL))
       count++;
 #endif
+#endif
+#endif
+   return count;
+}
+
+/* The rest of what the Online Updater has, with its own conditions, files
+ * to update under short names and settings last */
+static unsigned menu_displaylist_parse_simple_downloads_more(
+      file_list_t *list, settings_t *settings)
+{
+   unsigned count = 0;
+
+#if defined(HAVE_COMPRESSION) && !defined(HAVE_MIST)
+   if (menu_entries_append(list,
+            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_NAME_SYSTEM_FILES),
+            MENU_ENUM_LABEL_DOWNLOAD_CORE_SYSTEM_FILES_STR, MENU_ENUM_LABEL_DOWNLOAD_CORE_SYSTEM_FILES,
+            MENU_SETTING_ACTION, 0, 0, NULL))
+      count++;
+#endif
+   if (menu_entries_append(list,
+            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DOWNLOAD_CORE_CONTENT),
+            MENU_ENUM_LABEL_DOWNLOAD_CORE_CONTENT_DIRS_STR, MENU_ENUM_LABEL_DOWNLOAD_CORE_CONTENT_DIRS,
+            MENU_SETTING_ACTION, 0, 0, NULL))
+      count++;
+#ifdef HAVE_COMPRESSION
+#ifdef HAVE_UPDATE_CORE_INFO
+   if (     settings->bools.menu_show_core_updater
+         && menu_entries_append(list,
+            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_UPDATE_CORE_INFO),
+            MENU_ENUM_LABEL_UPDATE_CORE_INFO_FILES_STR, MENU_ENUM_LABEL_UPDATE_CORE_INFO_FILES,
+            MENU_SETTING_ACTION, 0, 0, NULL))
+      count++;
+#endif
+#ifdef HAVE_UPDATE_ASSETS
+   if (menu_entries_append(list,
+            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_UPDATE_ASSETS),
+            MENU_ENUM_LABEL_UPDATE_ASSETS_STR, MENU_ENUM_LABEL_UPDATE_ASSETS,
+            MENU_SETTING_ACTION, 0, 0, NULL))
+      count++;
+#endif
+#if !defined(_3DS)
+   if (menu_entries_append(list,
+            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_UPDATE_PROFILES),
+            MENU_ENUM_LABEL_UPDATE_AUTOCONFIG_PROFILES_STR, MENU_ENUM_LABEL_UPDATE_AUTOCONFIG_PROFILES,
+            MENU_SETTING_ACTION, 0, 0, NULL))
+      count++;
 #endif
 #endif
 #ifdef HAVE_ONLINE_UPDATER
@@ -10814,6 +10829,10 @@ unsigned menu_displaylist_build_list(
                         NULL))
                   count++;
             }
+#if defined(HAVE_NETWORKING) && !defined(HAVE_LAKKA)
+            if (type == DISPLAYLIST_SIMPLE_DOWNLOADS_LIST)
+               count += menu_displaylist_parse_simple_downloads_other(list);
+#endif
             if (     m < ARRAY_SIZE(more) && more[m][1] != MSG_UNKNOWN
                   && menu_entries_append(list,
                      msg_hash_to_str(more[m][0]),
@@ -20823,8 +20842,17 @@ static bool menu_displaylist_ctl_internal(
                         MENU_ENUM_LABEL_NO_PLAYLISTS,
                         MENU_SETTING_NO_ITEM, 0, 0, NULL);
 
-               /* Simple: the systems, then Edit Game Lists. RetroArch's
-                * other rows here are all on Games already. */
+               /* Simple: the systems, then Box Art and Edit Game Lists.
+                * RetroArch's other rows here are all on Games already. */
+#ifdef HAVE_NETWORKING
+               if (     !is_horizontal && menu_displaylist_simple_menu()
+                     && menu_entries_append(info->list,
+                        msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_BOX_ART),
+                        MENU_ENUM_LABEL_SIMPLE_BOX_ART_STR,
+                        MENU_ENUM_LABEL_SIMPLE_BOX_ART,
+                        MENU_SETTING_ACTION, 0, 0, NULL))
+                  count++;
+#endif
                if (     !is_horizontal
                      && settings->uints.menu_layout == MENU_LAYOUT_SIMPLE
                      && !settings->bools.kiosk_mode_enable)

@@ -1,8 +1,11 @@
 # Quick Setup: plan
 
-A first pass is built (below); the rest is a plan. The steps are those in `ia-v2.md`
-(Quick Setup); this says how each would be built, in what order, and what
-is still to decide.
+**Built on 29 Dec 2026, in Simple only:** menu layout (Touchscreen or
+Controller), games folder, cores, a BIOS reminder when a system needs one, and
+done. It is in Help as Quick Setup, which replaced Getting Started, and opens
+by itself once. The cores and BIOS files are tables in `menu_cbs_ok.c`. What
+follows is the earlier plan and first pass, kept for its reasons; where they
+differ, the code is right.
 
 ## How it is built
 

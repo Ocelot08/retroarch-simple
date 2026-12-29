@@ -1,33 +1,58 @@
 # Status of the menu redesign
 
-Updated 28 Dec 2026. Branch `claude/nice-johnson-2sqx2f`. Update this file
+Updated 29 Dec 2026. Branch `claude/nice-johnson-2sqx2f`. Update this file
 when work lands; `CLAUDE.md` has the rules, `docs/menu-redesign/` the detail.
 
 ## Built
 
 The Simple layout and driver: Home, Games (shelves, lists, Systems, a game's
-page), Downloads, Settings, Help, Quick Setup's first pass, Light Mode, and
-Gamepad Mode.
+page), Add Folder, Downloads, Cores, Settings, Help, Quick Setup, the in-game
+menu, Light Mode, and Gamepad Mode.
 
-## Done on 28 Dec
+## Done on the night of 28 to 29 Dec
 
-Four bugs seen on the emulator on 29 Nov:
+Nothing here is pushed. **None of it has been seen on a phone.** Checked in a
+Mac build against the build before; the Android test app builds.
 
-- Back from System Files goes to Downloads, not Home.
-- Favorites' covers no longer show under the hint bar in Gamepad Mode.
-- Show Box Art reads BOX ART, not BOXART.
-- Systems: covers that do not load are left out; if none loads, the
-  system's first letter is on a tile.
+- **In-game menu and paused Home** (`d9c4636f0c`): the game's name and picture
+  at the top, tapped to resume; the options that were behind More are lower
+  on the same page.
+- **Add Folder and Cores** (`00fc0c5d9d`): pages of their own, in Simple only.
+  Cores is a list of systems, each with its cores, the suggested one first.
+- **Quick Setup** (`cb26d102e8`): the final four steps and the BIOS reminder.
+  It opens by itself once, then is in Help. Menu Format is at the end of
+  Interface.
+- **Downloads, Systems, headings** (`a5aa16fb9c`): Downloads is in new groups,
+  with System Files and Content Downloader under More; Back from both goes to
+  Downloads. Systems has Box Art, and a system with no covers has an empty
+  card. The four All pages have headings, in RetroArch's own order. Lists end
+  above the "Extracting" message. More room at the top in Gamepad Mode.
+- **Simple's options stay in Simple** (`46b489fc7b`): XMB and Ozone show the
+  same rows as RetroArch before the redesign. On Android, "fullscreen over
+  notch" goes back to what it was when Simple is left.
 
-Using Games with a gamepad:
+## To test on the phone
 
-- Recent and Favorites have the line at the left, as other rows do.
-- Down from either goes to its covers: an outline that is not in the
-  highlight colour, left and right between games, OK for the game's page.
-- The line at the left is in the highlight colour in touch mode too.
+- The 28 Dec fixes in `01054337b1`, with a physical controller. **Its push is
+  on hold until Nick has tried it.**
+- Quick Setup: Android's folder picker, the scan of a real folder, fetching
+  the databases, downloading the cores, and Cancel by finger.
+- The suggested cores **azahar** (3DS) and **armsx2** (PlayStation 2): that
+  each downloads, is marked as downloaded, and starts a game.
+- The notch: the setting coming back after leaving Simple, also after a
+  restart; and the new Gamepad Mode spacing beside a camera cutout.
+- The game's picture in the in-game menu, with real cores.
 
-Checked in a Mac build against the build before, in touch and Gamepad Mode,
-dark and light. The Android test app builds. **Not yet seen on a phone.**
+Also not tried anywhere: the Slang and Cg shader rows, cover files that are
+damaged, and a core that needs no game.
+
+## Known
+
+- Four highlight colors are under 4.5:1 for text in Light Mode: yellow,
+  orange, blue and green.
+- In Gamepad Mode, Quick Setup's cards are cut off at the bottom of the menu.
+- `configuration.c` has one check of `menu_layout` that does not look at the
+  menu driver. It was left alone, as that file has the change below.
 
 ## Not committed, on Nick's Mac
 
@@ -38,8 +63,5 @@ Leave these alone until Nick says otherwise:
 
 ## Next
 
-- Try the above on the phone, with a physical controller.
-- Content Downloader (Downloads, More Downloads) has the Back code System
-  Files had, so it probably goes Home too. Not tried.
-- `docs/menu-redesign/next.md` has the rest: ideas, decisions for Nick, and
-  what is not tested.
+- Play Online and About have no Simple version yet.
+- `docs/menu-redesign/next.md` has older ideas and decisions; some are done.

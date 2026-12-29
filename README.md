@@ -29,10 +29,10 @@ Quick Setup opens the first time you start the app. It's four short steps:
 
 <table>
   <tr>
-    <td align="center"><img src="docs/simple-menu/quick-setup.png" width="200" alt="Step 1: What kind of menu layout? Touchscreen or Controller"><br>1. Your menu</td>
-    <td align="center"><img src="docs/simple-menu/quick-setup-games.png" width="200" alt="Step 2: Where are your games? Choose games folder"><br>2. Your games</td>
-    <td align="center"><img src="docs/simple-menu/quick-setup-cores.png" width="200" alt="Step 3: Cores for your games, a suggested core for each system found, with Download 5 cores and I'll do it later"><br>3. Your emulators</td>
-    <td align="center"><img src="docs/simple-menu/quick-setup-done.png" width="200" alt="Step 4: You're all set, 370 games in 10 systems are ready to play"><br>4. Play</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup.png" width="180" alt="Step 1: What kind of menu layout? Touchscreen or Controller"><br>1. Your menu</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup-games.png" width="180" alt="Step 2: Where are your games? Choose games folder"><br>2. Your games</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup-cores.png" width="180" alt="Step 3: Cores for your games, a suggested core for each system found, with Download 5 cores and I'll do it later"><br>3. Your emulators</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup-done.png" width="180" alt="Step 4: You're all set, 370 games in 10 systems are ready to play"><br>4. Play</td>
   </tr>
 </table>
 
@@ -48,10 +48,10 @@ The menu was redesigned for phones, with large text and your games' box art.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/simple-menu/home.png" width="200" alt="Home, with the last game to continue, Games, Downloads, Settings and Help"><br>Home</td>
-    <td align="center"><img src="docs/simple-menu/light-home.png" width="200" alt="Home in light mode"><br>Home, light mode</td>
-    <td align="center"><img src="docs/simple-menu/games.png" width="200" alt="Games, with rows of recent and favorite games"><br>Games</td>
-    <td align="center"><img src="docs/simple-menu/gamepad-mode.png" width="200" alt="Home in Gamepad Mode, above the touch gamepad"><br>Gamepad Mode</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/home.png" width="180" alt="Home, with the last game to continue, Games, Downloads, Settings and Help"><br>Home</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/light-home.png" width="180" alt="Home in light mode"><br>Home, light mode</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/games.png" width="180" alt="Games, with rows of recent and favorite games"><br>Games</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/gamepad-mode.png" width="180" alt="Home in Gamepad Mode, above the touch gamepad"><br>Gamepad Mode</td>
   </tr>
 </table>
 
@@ -72,10 +72,10 @@ RetroArch's full settings are still there, under **All Settings**.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/simple-menu/settings.png" width="200" alt="Settings, in short groups"><br>Settings</td>
-    <td align="center"><img src="docs/simple-menu/cores.png" width="200" alt="Cores, a list of systems with the suggested emulator beside each"><br>Cores</td>
-    <td align="center"><img src="docs/simple-menu/game-page.png" width="200" alt="A game's page, with Play, Favorite, Emulator and Information"><br>A game's page</td>
-    <td align="center"><img src="docs/simple-menu/game-menu.png" width="200" alt="The menu in a game, with Resume, Save State and Load State"><br>Menu in a game</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/settings.png" width="180" alt="Settings, in short groups"><br>Settings</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/cores.png" width="180" alt="Cores, a list of systems with the suggested emulator beside each"><br>Cores</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/game-page.png" width="180" alt="A game's page, with Play, Favorite, Emulator and Information"><br>A game's page</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/game-menu.png" width="180" alt="The menu in a game, with Resume, Save State and Load State"><br>Menu in a game</td>
   </tr>
 </table>
 
@@ -91,9 +91,9 @@ RetroArch's full settings are still there, under **All Settings**.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/simple-menu/in-game.png" width="200" alt="A Game Boy Advance game with its touch controls"><br>In a game</td>
-    <td align="center"><img src="docs/simple-menu/editor-size.png" width="200" alt="The face buttons selected, with Size and Shape sliders"><br>Size and shape</td>
-    <td align="center"><img src="docs/simple-menu/editor-controls.png" width="200" alt="The list of controls, each on or off"><br>Turn controls on or off</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/in-game.png" width="180" alt="A Game Boy Advance game with its touch controls"><br>In a game</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/editor-size.png" width="180" alt="The face buttons selected, with Size and Shape sliders"><br>Size and shape</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/editor-controls.png" width="180" alt="The list of controls, each on or off"><br>Turn controls on or off</td>
   </tr>
 </table>
 

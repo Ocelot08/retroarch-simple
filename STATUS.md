@@ -46,6 +46,8 @@ started.
 - **In-game menu**: a softer fade over the game's picture, the name on one
   line, and the last options under More, which opens in place. Text over a
   bright picture has less contrast than before, by choice.
+  Its Controls page's Touch Layout is now named Load Gamepad, as the page it
+  opens is; built, not yet on the phone.
 - **Prompts** (Close Game and the like): the page under one stays still.
   Their corners are rounded as the cards are, and the question is set as a
   section heading, apart from its answers.

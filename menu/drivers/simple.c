@@ -5323,7 +5323,7 @@ static void simple_settings_note(const simple_handle_t *sm,
    if (sm->playing)
    {
       if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_GAME_CONTROLS_STR))
-         strlcpy(s, "TOUCH LAYOUT", len);
+         strlcpy(s, "LOAD GAMEPAD", len);
       else if (string_is_equal(label,
                MENU_ENUM_LABEL_SIMPLE_GAME_SCREEN_STR))
          strlcpy(s, "SCREEN SHAPE", len);

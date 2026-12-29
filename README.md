@@ -9,6 +9,8 @@ RetroArch Simple is a version of
 the same emulators underneath, with a guided setup, a cleaner menu and touch
 controls you can arrange yourself.
 
+https://github.com/user-attachments/assets/0a1aa0b4-a124-46be-9b94-c8d4189b375e
+
 > **Note:** this fork was made with [Claude Code](https://claude.com/claude-code),
 > Anthropic's AI coding tool. Its changes to RetroArch were written by
 > Claude Code at the repository owner's direction. It is not affiliated

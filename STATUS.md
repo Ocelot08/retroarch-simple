@@ -34,7 +34,7 @@ More open, Interface, and Gamepad Mode with the touch gamepad.
 
 ## Done on the day of 29 Dec
 
-Not pushed. Checked in the Mac build; the APK is built, not yet installed.
+Not pushed. Checked in the Mac build; installed on the phone up to `901d231ec2`.
 
 - **Cores for playlists**: in Simple, a system's playlist with no core gets
   the suggested one if it is installed, or the only one there is for it. It
@@ -51,6 +51,12 @@ Not pushed. Checked in the Mac build; the APK is built, not yet installed.
 - **Get Missing Box Art** starts with Download for All Systems, which goes
   through the lists one after another. Cancelling one cancels the rest.
 - Games with no games leads with Add Folder's own Auto-scan folder row.
+- **Bugs found by random input**: the runtime log and the on-screen keyboard
+  read past the end of short strings (`63fe524b7e`); a gamepad's OK did nothing
+  on Reading Speed. Fixed; built, not yet on the phone.
+- **Mac test kit** (kept outside this repo): opens the menu's pages, presses
+  each row in Touch and Gamepad Mode, then sends random input to a build that
+  checks memory. It runs without internet.
 - Covers in Systems' cards are rounded on both sides; Add Folder's headline is
   in the text color; Home counts "systems", not "lists".
 - **Quick Setup**: shorter copy; step 3 is "Cores for your games".

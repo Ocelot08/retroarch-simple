@@ -35,8 +35,8 @@ More open, Interface, and Gamepad Mode with the touch gamepad.
 ## Done on the day of 29 Dec
 
 Not pushed. Checked in the Mac build; installed on the
-phone (RA TESTER) up to `e094e1c32b`, where the menu was checked but no game
-started.
+phone (RA TESTER) up to `d0cce3ca32`, where the menu, a game's menu, the layout editor
+(left with Cancel) and Close Game were checked.
 
 - **Cores for playlists**: in Simple, a system's playlist with no core gets
   the suggested one if it is installed, or the only one there is for it. It
@@ -47,7 +47,7 @@ started.
   line, and the last options under More, which opens in place. Text over a
   bright picture has less contrast than before, by choice.
   Its Controls page's Touch Layout is now named Load Gamepad, as the page it
-  opens is; built, not yet on the phone.
+  opens is.
 - **Prompts** (Close Game and the like): the page under one stays still.
   Their corners are rounded as the cards are, and the question is set as a
   section heading, apart from its answers.

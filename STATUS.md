@@ -9,6 +9,13 @@ The Simple layout and driver: Home, Games (shelves, lists, Systems, a game's
 page), Add Folder, Downloads, Cores, Settings, Help, Quick Setup, the in-game
 menu, Light Mode, and Gamepad Mode.
 
+## One app, RetroArch Simple (29 Dec, not pushed)
+
+The test app is now the app: RetroArch Simple, with a blocky violet icon,
+using the phone's `RetroArch` folder. RetroArch Custom is no longer built.
+On the phone, it installs over the last build, shows the new name and icon,
+and lists the same systems and cores from the new folder.
+
 ## Done on the night of 28 to 29 Dec
 
 Pushed 29 Dec. Checked in a Mac build against the build before. On

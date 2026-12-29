@@ -37,12 +37,14 @@ Quick Setup opens the first time you start the app, and walks you through:
 
 You can run it again from **Help**. Games and BIOS files are not included.
 
-### Find things faster
+### Fewer choices, the important ones first
 
-Home has four choices: **Games**, **Downloads**, **Settings** and **Help**, plus
-**Continue** for your last game. Common options come first, and many less-used
-ones are under **More**. RetroArch's full settings are still there, under **All
-Settings**.
+RetroArch has hundreds of settings. Here, each page starts with the few you're
+most likely to need, and many of the rest wait under **More**.
+
+Home has just four choices: **Games**, **Downloads**, **Settings** and **Help**,
+plus **Continue** for your last game. Nothing is lost: RetroArch's full settings
+are still there, under **All Settings**.
 
 <table>
   <tr>

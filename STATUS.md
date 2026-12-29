@@ -50,6 +50,7 @@ Not pushed. Checked in the Mac build; the APK is built, not yet installed.
 - **Box Art** is on Games under More, and no longer in Systems.
 - **Get Missing Box Art** starts with Download for All Systems, which goes
   through the lists one after another. Cancelling one cancels the rest.
+- Games with no games leads with Add Folder's own Auto-scan folder row.
 - Covers in Systems' cards are rounded on both sides; Add Folder's headline is
   in the text color; Home counts "systems", not "lists".
 - **Quick Setup**: shorter copy; step 3 is "Cores for your games".

@@ -34150,10 +34150,6 @@ MSG_HASH(
    "Desktop"
    )
 MSG_HASH(
-   MENU_ENUM_LABEL_VALUE_SIMPLE_START_HERE,
-   "Add your games folder to auto scan and sort by system."
-   )
-MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_AUTO_SCAN,
    "Auto-scan folder"
    )

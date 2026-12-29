@@ -46,10 +46,17 @@ Home has just four choices: **Games**, **Downloads**, **Settings** and **Help**,
 plus **Continue** for your last game. Less-used options are under **More**, and
 RetroArch's full settings are still there, under **All Settings**.
 
+- **Cores** lists systems by name, with a suggested emulator for each, instead
+  of one long list of emulators.
+- **A game's page** has what you'd do with a game: play it, favorite it, or
+  pick its emulator.
+- **The menu in a game** starts with resuming, saving and loading.
+
 <table>
   <tr>
     <td align="center"><img src="docs/simple-menu/settings.png" width="200" alt="Settings, in short groups"><br>Settings</td>
-    <td align="center"><img src="docs/simple-menu/game-list.png" width="200" alt="The list of Game Boy Advance games"><br>A system's games</td>
+    <td align="center"><img src="docs/simple-menu/cores.png" width="200" alt="Cores, a list of systems with the suggested emulator beside each"><br>Cores</td>
+    <td align="center"><img src="docs/simple-menu/game-page.png" width="200" alt="A game's page, with Play, Favorite, Emulator and Information"><br>A game's page</td>
     <td align="center"><img src="docs/simple-menu/game-menu.png" width="200" alt="The menu in a game, with Resume, Save State and Load State"><br>Menu in a game</td>
   </tr>
 </table>
@@ -61,6 +68,15 @@ The menu was redesigned for phones, with large text and your games' box art.
 - **Light and dark modes**, and a choice of highlight colors.
 - **Gamepad Mode**, a layout made for using the menu with a controller.
 - RetroArch's other menus are still included, if you prefer one of them.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/simple-menu/light-home.png" width="200" alt="Home in light mode"><br>Home, light mode</td>
+    <td align="center"><img src="docs/simple-menu/light-games.png" width="200" alt="Games in light mode"><br>Games, light mode</td>
+    <td align="center"><img src="docs/simple-menu/light-settings.png" width="200" alt="Settings in light mode"><br>Settings, light mode</td>
+    <td align="center"><img src="docs/simple-menu/gamepad-mode.png" width="200" alt="Home in Gamepad Mode, above the touch gamepad"><br>Gamepad Mode</td>
+  </tr>
+</table>
 
 ### Touch controls you can edit
 
@@ -111,10 +127,6 @@ For help with RetroArch itself, see the
   [common-overlays](https://github.com/libretro/common-overlays) (CC BY 4.0).
 - How the menu was designed and built is in
   [docs/menu-redesign](docs/menu-redesign/README.md).
-
-## Roadmap
-
-What was planned for the touch layout editor, and what is built, is in [ROADMAP.md](ROADMAP.md).
 
 ## Building the Android APK
 

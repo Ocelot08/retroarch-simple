@@ -638,11 +638,7 @@
 
 /* Only applies to Android 9.0 (API 28) and up */
 /* Choose if the screen will be able to write around the notch or not */
-#ifdef SIMPLE_MENU_TEST
-#define DEFAULT_NOTCH_WRITE_OVER_ENABLE true
-#else
 #define DEFAULT_NOTCH_WRITE_OVER_ENABLE false
-#endif
 
 /* Enable use of shaders */
 #define DEFAULT_SHADER_ENABLE true
@@ -2100,13 +2096,11 @@
 #define DEFAULT_MENU_TIMEDATE_DATE_SEPARATOR MENU_TIMEDATE_DATE_SEPARATOR_HYPHEN
 #define DEFAULT_MENU_REMEMBER_SELECTION      MENU_REMEMBER_SELECTION_ALWAYS
 #define DEFAULT_MENU_STARTUP_PAGE            MENU_STARTUP_PAGE_MAIN_MENU
-#ifdef SIMPLE_MENU_TEST
+/* Only the simple menu driver has it */
 #define DEFAULT_MENU_LAYOUT                  MENU_LAYOUT_SIMPLE
-#else
-#define DEFAULT_MENU_LAYOUT                  MENU_LAYOUT_CLASSIC
-#endif
 #define DEFAULT_MENU_SIMPLE_GAMEPAD_MODE     false
 #define DEFAULT_MENU_SIMPLE_LIGHT_MODE       false
+#define DEFAULT_MENU_SIMPLE_NOTCH            MENU_SIMPLE_NOTCH_UNSET
 #define DEFAULT_MENU_SIMPLE_SETUP_DONE       false
 #define DEFAULT_MENU_SIMPLE_COLOR            MENU_SIMPLE_COLOR_VIOLET
 #define DEFAULT_ORIENTATION_LOCK             ORIENTATION_LOCK_AUTO

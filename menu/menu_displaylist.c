@@ -5721,7 +5721,7 @@ static int menu_displaylist_parse_horizontal_content_actions(
                MENU_ENUM_LABEL_INFORMATION_STR,
                MENU_ENUM_LABEL_INFORMATION, MENU_SETTING_ACTION, 0, 0, NULL);
 
-      if (settings->uints.menu_layout == MENU_LAYOUT_SIMPLE)
+      if (menu_driver_layout_simple())
          menu_displaylist_simple_game_rows(list);
    }
 
@@ -6018,7 +6018,7 @@ static unsigned menu_displaylist_parse_playlists(
 
    /* The Simple layout has them below its systems, behind More */
    if (     !horizontal
-         && settings->uints.menu_layout != MENU_LAYOUT_SIMPLE)
+         && !menu_driver_layout_simple())
       count += menu_displaylist_parse_playlists_extra(info_list, settings);
 
    if (horizontal)
@@ -9971,12 +9971,6 @@ unsigned menu_displaylist_simple_names(enum msg_hash_enums row,
    return count;
 }
 
-bool menu_displaylist_simple_menu(void)
-{
-   return config_get_ptr()->uints.menu_layout == MENU_LAYOUT_SIMPLE
-      && string_is_equal(menu_driver_ident(), "simple");
-}
-
 /* The Simple layout's More rows that open in place, and a bit for each
  * that is open */
 static const enum msg_hash_enums simple_opens[] = {
@@ -11506,7 +11500,7 @@ unsigned menu_displaylist_build_list(
 #endif
          break;
       case DISPLAYLIST_CONTENT_SETTINGS:
-         if (settings->uints.menu_layout == MENU_LAYOUT_SIMPLE)
+         if (menu_driver_layout_simple())
             count = menu_displaylist_parse_simple_game_menu(list, settings);
          else
             count = menu_displaylist_parse_load_content_settings(list,
@@ -12369,7 +12363,7 @@ unsigned menu_displaylist_build_list(
          }
          break;
       case DISPLAYLIST_ADD_CONTENT_LIST:
-         if (menu_displaylist_simple_menu())
+         if (menu_driver_layout_simple())
          {
             static const enum msg_hash_enums rows[][2] = {
 #ifdef HAVE_LIBRETRODB
@@ -12409,7 +12403,7 @@ unsigned menu_displaylist_build_list(
                   MENU_SETTING_ACTION, 0, 0, NULL))
             count++;
 #if defined(ANDROID) && defined(HAVE_SAF)
-         if (settings->uints.menu_layout == MENU_LAYOUT_SIMPLE)
+         if (menu_driver_layout_simple())
             if (menu_entries_append(list,
                      msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_NAME_CHOOSE_FOLDER),
                      msg_hash_to_str(MENU_ENUM_LABEL_FILE_BROWSER_OPEN_PICKER),
@@ -13989,6 +13983,13 @@ unsigned menu_displaylist_build_list(
                      break;
                   case MENU_ENUM_LABEL_MENU_KIOSK_MODE_PASSWORD:
                      build_list[i].checked = kiosk_mode_enable;
+                     break;
+                  case MENU_ENUM_LABEL_MENU_SIMPLE_COLOR:
+                  case MENU_ENUM_LABEL_MENU_SIMPLE_LIGHT_MODE:
+                  case MENU_ENUM_LABEL_MENU_LAYOUT:
+                  case MENU_ENUM_LABEL_MENU_SIMPLE_GAMEPAD_MODE:
+                     build_list[i].checked = string_is_equal(
+                           menu_driver_ident(), "simple");
                      break;
                   case MENU_ENUM_LABEL_MENU_SCREENSAVER_TIMEOUT:
                      build_list[i].checked = menu_screensaver_supported;
@@ -18478,7 +18479,7 @@ static bool menu_displaylist_ctl_internal(
                bool show_experimental_cores     = settings->bools.network_buildbot_show_experimental_cores;
                size_t selection                 = menu_st->selection_ptr;
 
-               if (core_list && menu_displaylist_simple_menu())
+               if (core_list && menu_driver_layout_simple())
                   count = menu_displaylist_simple_cores(info->list,
                         core_list, info->path, search_terms,
                         show_experimental_cores);
@@ -20117,7 +20118,7 @@ static bool menu_displaylist_ctl_internal(
             break;
          case DISPLAYLIST_MAIN_MENU:
             menu_entries_clear(info->list);
-            if (settings->uints.menu_layout == MENU_LAYOUT_SIMPLE)
+            if (menu_driver_layout_simple())
             {
                count        = menu_displaylist_parse_simple_home(
                      info->list, settings);
@@ -20845,7 +20846,7 @@ static bool menu_displaylist_ctl_internal(
                /* Simple: the systems, then Box Art and Edit Game Lists.
                 * RetroArch's other rows here are all on Games already. */
 #ifdef HAVE_NETWORKING
-               if (     !is_horizontal && menu_displaylist_simple_menu()
+               if (     !is_horizontal && menu_driver_layout_simple()
                      && menu_entries_append(info->list,
                         msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_BOX_ART),
                         MENU_ENUM_LABEL_SIMPLE_BOX_ART_STR,
@@ -20854,7 +20855,7 @@ static bool menu_displaylist_ctl_internal(
                   count++;
 #endif
                if (     !is_horizontal
-                     && settings->uints.menu_layout == MENU_LAYOUT_SIMPLE
+                     && menu_driver_layout_simple()
                      && !settings->bools.kiosk_mode_enable)
                   if (menu_entries_append(info->list,
                            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_NAME_CLEAN_UP),

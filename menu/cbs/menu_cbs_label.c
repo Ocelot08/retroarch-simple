@@ -136,8 +136,7 @@ static int action_bind_label_simple_name(
 {
    const char *name;
    const char *row = (list && i < list->size) ? list->list[i].label : NULL;
-   if (     !row
-         || config_get_ptr()->uints.menu_layout != MENU_LAYOUT_SIMPLE)
+   if (!row || !menu_driver_layout_simple())
       return 0;
    if ((name = menu_cbs_simple_name(row)))
       strlcpy(s, name, len);
@@ -170,7 +169,7 @@ static int action_bind_label_playlist_collection_entry(
          {
             if (string_is_equal(playlist_file, FILE_PATH_CONTENT_HISTORY))
                strlcpy(s, msg_hash_to_str(
-                     config_get_ptr()->uints.menu_layout == MENU_LAYOUT_SIMPLE
+                     menu_driver_layout_simple()
                      ? MENU_ENUM_LABEL_VALUE_SIMPLE_RECENT
                      : MENU_ENUM_LABEL_VALUE_HISTORY_TAB), len);
             else if (string_is_equal(playlist_file, FILE_PATH_CONTENT_FAVORITES))

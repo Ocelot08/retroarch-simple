@@ -4804,7 +4804,7 @@ static int action_ok_path_scan_directory(const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
    /* The folder for Quick Setup, which the browser was opened from */
-   if (menu_displaylist_simple_menu())
+   if (menu_driver_layout_simple())
    {
       size_t i;
       menu_list_t *menu_list = menu_state_get_ptr()->entries.list;
@@ -5920,7 +5920,7 @@ static int action_ok_core_updater_list(const char *path,
 
    /* The Simple menu's list has a system in its path, or none. It is
     * filled in once the task ends, so start it at the top here */
-   if (menu_displaylist_simple_menu())
+   if (menu_driver_layout_simple())
    {
       int ret = generic_action_ok_displaylist_push("", NULL,
             label, type, idx, entry_idx, ACTION_OK_DL_CORE_UPDATER_LIST);
@@ -6872,8 +6872,7 @@ int action_ok_quit(const char *path, const char *label, unsigned type, size_t id
 static void action_ok_game_failed(const char *content_path,
       const char *core_path)
 {
-   bool simple            = config_get_ptr()->uints.menu_layout
-      == MENU_LAYOUT_SIMPLE;
+   bool simple            = menu_driver_layout_simple();
    bool file_ok           = playlist_entry_path_is_valid(content_path);
    enum msg_hash_enums id = MSG_FAILED_TO_LOAD_FROM_PLAYLIST;
    const char *_msg       = NULL;

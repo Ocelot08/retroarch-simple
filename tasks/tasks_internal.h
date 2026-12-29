@@ -218,6 +218,13 @@ bool task_push_pl_thumbnail_download(
       const char *system,
       const playlist_config_t *playlist_config,
       const char *dir_thumbnails);
+
+/* For each playlist in @dir_playlists in turn. False if they are being
+ * downloaded already, or without any. */
+bool task_push_pl_thumbnail_download_all(
+      const char *dir_playlists,
+      const playlist_config_t *playlist_config,
+      const char *dir_thumbnails);
 #endif
 
 #endif

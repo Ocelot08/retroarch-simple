@@ -11361,6 +11361,22 @@ static int action_ok_delete_playlist(const char *path,
 }
 
 #ifdef HAVE_NETWORKING
+static int action_ok_simple_box_art_all(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   playlist_config_t playlist_config;
+   settings_t *settings                = config_get_ptr();
+
+   memset(&playlist_config, 0, sizeof(playlist_config));
+   playlist_config.capacity            = COLLECTION_SIZE;
+   playlist_config.old_format          = settings->bools.playlist_use_old_format;
+   playlist_config.compress            = settings->bools.playlist_compression;
+   playlist_config.fuzzy_archive_match = settings->bools.playlist_fuzzy_archive_match;
+   task_push_pl_thumbnail_download_all(settings->paths.directory_playlist,
+         &playlist_config, settings->paths.directory_thumbnails);
+   return 0;
+}
+
 static int action_ok_pl_content_thumbnails(const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
@@ -11806,6 +11822,7 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
 #endif
          {MENU_ENUM_LABEL_PL_THUMBNAILS_UPDATER_LIST,          action_ok_pl_thumbnails_updater_list},
          {MENU_ENUM_LABEL_DOWNLOAD_PL_ENTRY_THUMBNAILS,        action_ok_pl_entry_content_thumbnails},
+         {MENU_ENUM_LABEL_SIMPLE_BOX_ART_ALL,                  action_ok_simple_box_art_all},
          {MENU_ENUM_LABEL_UPDATE_LAKKA,                        action_ok_lakka_list},
          {MENU_ENUM_LABEL_NETPLAY_REFRESH_ROOMS,               action_ok_push_netplay_refresh_rooms},
 #ifdef HAVE_NETPLAYDISCOVERY

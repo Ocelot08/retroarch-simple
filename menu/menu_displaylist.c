@@ -6760,6 +6760,15 @@ static unsigned menu_displaylist_parse_pl_thumbnail_download_list(
    {
       unsigned i;
 
+      /* Simple: all of them first, where there is more than one */
+      if (     menu_driver_layout_simple() && str_list->size > 1
+            && menu_entries_append(list,
+               msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_BOX_ART_ALL),
+               MENU_ENUM_LABEL_SIMPLE_BOX_ART_ALL_STR,
+               MENU_ENUM_LABEL_SIMPLE_BOX_ART_ALL,
+               MENU_SETTING_ACTION, 0, 0, NULL))
+         count++;
+
       for (i = 0; i < str_list->size; i++)
       {
          char path_base[NAME_MAX_LENGTH];

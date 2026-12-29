@@ -23,6 +23,8 @@
 
 #include <string/stdstring.h>
 #include <file/file_path.h>
+#include <lists/dir_list.h>
+#include <lists/string_list.h>
 #include <net/net_http.h>
 
 #include "tasks_internal.h"
@@ -596,10 +598,11 @@ static bool task_pl_thumbnail_finder(retro_task_t *task, void *user_data)
    return false;
 }
 
-bool task_push_pl_thumbnail_download(
+static bool pl_thumbnail_download_push(
       const char *system,
       const playlist_config_t *playlist_config,
-      const char *dir_thumbnails)
+      const char *dir_thumbnails,
+      retro_task_callback_t cb, void *user_data)
 {
    task_finder_data_t find_data;
    const char *playlist_file     = NULL;
@@ -665,6 +668,8 @@ bool task_push_pl_thumbnail_download(
    task->progress                = 0;
    task->progress_cb             = task_window_progress_cb;
    task->flags                  |= RETRO_TASK_FLG_ALTERNATIVE_LOOK;
+   task->callback                = cb;
+   task->user_data               = user_data;
 
    task_queue_push(task);
 
@@ -684,6 +689,84 @@ error:
    }
 
    return false;
+}
+
+bool task_push_pl_thumbnail_download(
+      const char *system,
+      const playlist_config_t *playlist_config,
+      const char *dir_thumbnails)
+{
+   return pl_thumbnail_download_push(system, playlist_config,
+         dir_thumbnails, NULL, NULL);
+}
+
+/* Every playlist's, one playlist after another */
+typedef struct
+{
+   struct string_list *playlists;
+   size_t next;
+   playlist_config_t config;
+   char dir_thumbnails[DIR_MAX_LENGTH];
+} pl_thumb_all_t;
+
+static bool pl_thumb_all_on = false;
+
+static bool pl_thumb_all_next(pl_thumb_all_t *all);
+
+static void cb_pl_thumb_all(retro_task_t *task, void *task_data,
+      void *user_data, const char *err)
+{
+   pl_thumb_all_t *all = (pl_thumb_all_t*)user_data;
+   /* Cancelling one cancels the rest */
+   if (task_get_flags(task) & RETRO_TASK_FLG_CANCELLED)
+      all->next = all->playlists->size;
+   pl_thumb_all_next(all);
+}
+
+/* Starts the next that can be; false, and @all is freed, at the end */
+static bool pl_thumb_all_next(pl_thumb_all_t *all)
+{
+   while (all->next < all->playlists->size)
+   {
+      char system[NAME_MAX_LENGTH];
+      const char *path = all->playlists->elems[all->next++].data;
+      fill_pathname(system, path_basename(path), "", sizeof(system));
+      playlist_config_set_path(&all->config, path);
+      if (pl_thumbnail_download_push(system, &all->config,
+               all->dir_thumbnails, cb_pl_thumb_all, all))
+         return true;
+   }
+   string_list_free(all->playlists);
+   free(all);
+   pl_thumb_all_on = false;
+   return false;
+}
+
+bool task_push_pl_thumbnail_download_all(
+      const char *dir_playlists,
+      const playlist_config_t *playlist_config,
+      const char *dir_thumbnails)
+{
+   pl_thumb_all_t *all = NULL;
+
+   if (     pl_thumb_all_on || !playlist_config
+         || !dir_playlists  || !*dir_playlists
+         || !dir_thumbnails || !*dir_thumbnails)
+      return false;
+   if (!(all = (pl_thumb_all_t*)calloc(1, sizeof(*all))))
+      return false;
+   if (     !playlist_config_copy(playlist_config, &all->config)
+         || !(all->playlists = dir_list_new(dir_playlists, "lpl",
+               false, false, false, false)))
+   {
+      free(all);
+      return false;
+   }
+   dir_list_sort(all->playlists, true);
+   strlcpy(all->dir_thumbnails, dir_thumbnails,
+         sizeof(all->dir_thumbnails));
+   pl_thumb_all_on = true;
+   return pl_thumb_all_next(all);
 }
 
 /*************************************/

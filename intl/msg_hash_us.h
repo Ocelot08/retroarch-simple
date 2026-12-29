@@ -33682,6 +33682,14 @@ MSG_HASH(
    "Covers for the games in your lists."
    )
 MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_BOX_ART_ALL,
+   "Download for All Systems"
+   )
+MSG_HASH(
+   MENU_ENUM_SUBLABEL_SIMPLE_BOX_ART_ALL,
+   "The covers that are missing, one system after another."
+   )
+MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_DOWNLOADS_MORE,
    "More Downloads"
    )

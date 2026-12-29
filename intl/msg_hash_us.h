@@ -33803,35 +33803,35 @@ MSG_HASH(
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_LAYOUT,
-   "This sets how you navigate the menus. Games can still have separate controls.\nYou can change this menu format in Settings > Interface > Menu Format."
+   "Menus only. Games keep their own controls. Switch anytime in Settings > Interface."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_FOLDER,
-   "Where is your games folder?"
+   "Where are your games?"
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_FOLDER,
-   "Allow folder access and point us to your games folder. It will automatically scan for your games and the right systems.\nIf it misses anything you can do a manual scan in Games > Add Folder."
+   "Choose a folder and allow access. Your games are found and sorted by system. Missing any? Go to Games > Add Folder."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_CORES,
-   "Download your cores"
+   "Downloading your cores"
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_CORES,
-   "Found games for %u systems. These are the recommended cores."
+   "Recommended for the %u systems we found."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_CORES_ONE,
-   "Found games for 1 system. This is the recommended core."
+   "Recommended for the system we found."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_HAVE,
-   "Found games for %u systems. You already have the recommended cores."
+   "You already have the cores for the %u systems we found."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_HAVE_ONE,
-   "Found games for 1 system. You already have the recommended core."
+   "You already have the core for the system we found."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_BIOS,
@@ -33843,19 +33843,19 @@ MSG_HASH(
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_BIOS,
-   "Put these files in RetroArch's system folder."
+   "Add these files to RetroArch's system folder."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_BIOS_ONE,
-   "Put this file in RetroArch's system folder."
+   "Add this file to RetroArch's system folder."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_REST,
-   "The other systems work without them."
+   "Your other systems don't need any."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_REST_ONE,
-   "The other systems work without one."
+   "Your other systems don't need one."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_DONE,

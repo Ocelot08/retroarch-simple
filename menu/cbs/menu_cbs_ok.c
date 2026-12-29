@@ -10179,7 +10179,7 @@ const menu_simple_setup_t *menu_cbs_simple_setup_page(const char *step)
       }
       if (page->lines < count)
       {
-         strlcat(page->copy, "\n", sizeof(page->copy));
+         strlcat(page->copy, " ", sizeof(page->copy));
          strlcat(page->copy, page->lines == 1 ? SETUP_STR(COPY_REST_ONE)
                : SETUP_STR(COPY_REST), sizeof(page->copy));
       }

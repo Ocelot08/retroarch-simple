@@ -165,6 +165,7 @@ static const simple_palette_t *simple_pal = &simple_dark;
 #define SIMPLE_R_ROW          3.0f
 #define SIMPLE_R_CARD         10.0f
 #define SIMPLE_CORNER_TEX     32
+#define SIMPLE_CORNER_IN      4     /* with which corner: draw it, not round it */
 /* A game list's rows: a small cover at the left, in dp */
 #define SIMPLE_ROW_COVER_W    30.0f
 #define SIMPLE_ROW_COVER_H    40.0f
@@ -348,6 +349,7 @@ typedef struct simple_handle
    simple_rec_t *rec;               /* being written, or NULL */
    gfx_thumbnail_t art;             /* the last game's, on Home */
    uintptr_t corner_tex;            /* a rounded corner's mask */
+   uintptr_t corner_in_tex;         /* and what it leaves, the corner */
    simple_cover_t covers[SIMPLE_SHELVES][SIMPLE_SHELF_COVERS];
    unsigned n_covers[SIMPLE_SHELVES];
    /* Each of the Games page's first rows' shelf, or -1 */
@@ -1208,7 +1210,10 @@ static void simple_corner(simple_handle_t *sm, gfx_display_t *p_disp,
    gfx_display_ctx_driver_t *dispctx = p_disp->dispctx;
    const float *def                  = NULL;
 
-   if (!dispctx || !sm->corner_tex || r < 1.0f)
+   uintptr_t tex                     = (c & SIMPLE_CORNER_IN)
+      ? sm->corner_in_tex : sm->corner_tex;
+
+   if (!dispctx || !tex || r < 1.0f)
       return;
    if (sm->rec)
       simple_rec_add(sm->rec, SIMPLE_OP_CORNER, x, y, r, r, &color, 1, c,
@@ -1234,7 +1239,7 @@ static void simple_corner(simple_handle_t *sm, gfx_display_t *p_disp,
          (unsigned)(r + 0.5f));
    draw.coords          = &coords;
    draw.matrix_data     = &mymat;
-   draw.texture         = sm->corner_tex;
+   draw.texture         = tex;
    draw.pipeline_id     = 0;
    draw.scale_factor    = 1.0f;
    draw.rotation        = 0.0f;
@@ -1263,35 +1268,82 @@ static void simple_round(simple_handle_t *sm, gfx_display_t *p_disp,
          bg);
 }
 
+/* A box @r dp round in the corners, over anything: simple_round() needs one
+ * colour behind it. On whole pixels, so that its parts meet. */
+static void simple_round_quad(simple_handle_t *sm, gfx_display_t *p_disp,
+      void *userdata, unsigned dims, float x, float y, float w, float h,
+      float r, uint32_t color)
+{
+   float x1 = (float)(int)(x + w + 0.5f);
+   float y1 = (float)(int)(y + h + 0.5f);
+
+   x = (float)(int)(x + 0.5f);
+   y = (float)(int)(y + 0.5f);
+   w = x1 - x;
+   h = y1 - y;
+   r = (float)(int)(r * sm->scale + 0.5f);
+   if (!sm->corner_in_tex || r < 1.0f || r * 2.0f > w || r * 2.0f > h)
+   {
+      simple_quad(sm, p_disp, userdata, dims, x, y, w, h, color);
+      return;
+   }
+   simple_quad(sm, p_disp, userdata, dims, x + r, y, w - 2.0f * r, r, color);
+   simple_quad(sm, p_disp, userdata, dims, x, y + r, w, h - 2.0f * r, color);
+   simple_quad(sm, p_disp, userdata, dims, x + r, y1 - r, w - 2.0f * r, r,
+         color);
+   simple_corner(sm, p_disp, userdata, dims, SIMPLE_CORNER_IN, x, y, r,
+         color);
+   simple_corner(sm, p_disp, userdata, dims, SIMPLE_CORNER_IN | 1, x1 - r, y,
+         r, color);
+   simple_corner(sm, p_disp, userdata, dims, SIMPLE_CORNER_IN | 2, x, y1 - r,
+         r, color);
+   simple_corner(sm, p_disp, userdata, dims, SIMPLE_CORNER_IN | 3, x1 - r,
+         y1 - r, r, color);
+}
+
+static void simple_corner_free(simple_handle_t *sm)
+{
+   if (sm->corner_tex)
+      video_driver_texture_unload(&sm->corner_tex);
+   if (sm->corner_in_tex)
+      video_driver_texture_unload(&sm->corner_in_tex);
+   sm->corner_tex    = 0;
+   sm->corner_in_tex = 0;
+}
+
 /* The mask: clear inside a quarter circle about its bottom right,
- * the rest solid, smoothed along the curve */
+ * the rest solid, smoothed along the curve. And the other way round. */
 static void simple_corner_load(simple_handle_t *sm)
 {
-   int x, y;
+   int x, y, in;
    struct texture_image ti;
    const int n = SIMPLE_CORNER_TEX;
    uint32_t *px;
 
-   if (sm->corner_tex)
-      video_driver_texture_unload(&sm->corner_tex);
-   sm->corner_tex = 0;
+   simple_corner_free(sm);
    if (!(px = (uint32_t*)malloc(n * n * sizeof(*px))))
       return;
-   for (y = 0; y < n; y++)
-      for (x = 0; x < n; x++)
-      {
-         float dx = (float)n - (float)x - 0.5f;
-         float dy = (float)n - (float)y - 0.5f;
-         float a  = (float)sqrt(dx * dx + dy * dy) - (float)n + 0.5f;
-         a        = a < 0.0f ? 0.0f : (a > 1.0f ? 1.0f : a);
-         px[y * n + x] = ((uint32_t)(a * 255.0f + 0.5f) << 24) | 0xFFFFFFu;
-      }
-   memset(&ti, 0, sizeof(ti));
-   ti.pixels        = px;
-   ti.width         = n;
-   ti.height        = n;
-   ti.supports_rgba = true;
-   video_driver_texture_load(&ti, TEXTURE_FILTER_LINEAR, &sm->corner_tex);
+   for (in = 0; in < 2; in++)
+   {
+      for (y = 0; y < n; y++)
+         for (x = 0; x < n; x++)
+         {
+            float dx = (float)n - (float)x - 0.5f;
+            float dy = (float)n - (float)y - 0.5f;
+            float a  = (float)sqrt(dx * dx + dy * dy) - (float)n + 0.5f;
+            a        = a < 0.0f ? 0.0f : (a > 1.0f ? 1.0f : a);
+            if (in)
+               a     = 1.0f - a;
+            px[y * n + x] = ((uint32_t)(a * 255.0f + 0.5f) << 24) | 0xFFFFFFu;
+         }
+      memset(&ti, 0, sizeof(ti));
+      ti.pixels        = px;
+      ti.width         = n;
+      ti.height        = n;
+      ti.supports_rgba = true;
+      video_driver_texture_load(&ti, TEXTURE_FILTER_LINEAR,
+            in ? &sm->corner_in_tex : &sm->corner_tex);
+   }
    free(px);
 }
 
@@ -3381,9 +3433,7 @@ static void simple_context_destroy(void *data)
    if (!sm)
       return;
    simple_fonts_free(sm);
-   if (sm->corner_tex)
-      video_driver_texture_unload(&sm->corner_tex);
-   sm->corner_tex = 0;
+   simple_corner_free(sm);
    gfx_thumbnail_cancel_pending_requests();
    gfx_thumbnail_reset(&sm->art);
    simple_covers_reset(sm);
@@ -6382,8 +6432,8 @@ static void simple_draw_card(simple_handle_t *sm, gfx_display_t *p_disp,
 
    simple_quad(sm, p_disp, userdata, dims, 0.0f, 0.0f, w,
          simple_box_bottom(sm, dims), 0x000000A6);
-   simple_quad(sm, p_disp, userdata, dims, x, sm->card_y, w - 2.0f * x,
-         sm->card_h, SIMPLE_COL_SHEET);
+   simple_round_quad(sm, p_disp, userdata, dims, x, sm->card_y,
+         w - 2.0f * x, sm->card_h, SIMPLE_R_CARD, SIMPLE_COL_SHEET);
 
    for (r = 0; r < sm->card_lines && *p; r++)
    {

@@ -33,6 +33,10 @@
 
 RETRO_BEGIN_DECLS
 
+#ifdef HAVE_OVERLAY
+extern size_t menu_displaylist_overlay_style_row;
+#endif
+
 /* NOTE: Order matters - only add new entries at
  * the bottom */
 enum menu_displaylist_parse_type
@@ -86,6 +90,8 @@ enum menu_displaylist_ctl_state
    DISPLAYLIST_DROPDOWN_LIST_INPUT_DESCRIPTION,
    DISPLAYLIST_DROPDOWN_LIST_INPUT_DESCRIPTION_KBD,
    DISPLAYLIST_DROPDOWN_LIST_INPUT_SELECT_RESERVED_DEVICE,
+   DISPLAYLIST_DROPDOWN_LIST_INPUT_PLAYS_AS,
+   DISPLAYLIST_DROPDOWN_LIST_INPUT_PLAYS_AS_ADD,
 #ifdef ANDROID
    DISPLAYLIST_DROPDOWN_LIST_INPUT_SELECT_PHYSICAL_KEYBOARD,
 #endif
@@ -158,6 +164,7 @@ enum menu_displaylist_ctl_state
    DISPLAYLIST_RECORD_CONFIG_FILES,
    DISPLAYLIST_STREAM_CONFIG_FILES,
    DISPLAYLIST_RGUI_THEME_PRESETS,
+   DISPLAYLIST_VULKAN_DRIVERS,
    DISPLAYLIST_CONFIG_FILES,
    DISPLAYLIST_IMAGES,
    DISPLAYLIST_FONTS,
@@ -188,6 +195,7 @@ enum menu_displaylist_ctl_state
    DISPLAYLIST_VIDEO_SCALING_SETTINGS_LIST,
    DISPLAYLIST_VIDEO_HDR_SETTINGS_LIST,
    DISPLAYLIST_VIDEO_STEREO_SETTINGS_LIST,
+   DISPLAYLIST_VIDEO_DLSS_NR_SETTINGS_LIST,
    DISPLAYLIST_CRT_SWITCHRES_SETTINGS_LIST,
    DISPLAYLIST_VIDEO_SETTINGS_LIST,
    DISPLAYLIST_CONFIGURATION_SETTINGS_LIST,
@@ -208,6 +216,7 @@ enum menu_displaylist_ctl_state
    DISPLAYLIST_AUDIO_MIXER_SETTINGS_LIST,
    DISPLAYLIST_CORE_SETTINGS_LIST,
    DISPLAYLIST_INPUT_SETTINGS_LIST,
+   DISPLAYLIST_INPUT_CONTROLLERS_LIST,
    DISPLAYLIST_INPUT_TURBO_FIRE_SETTINGS_LIST,
    DISPLAYLIST_INPUT_HAPTIC_FEEDBACK_SETTINGS_LIST,
    DISPLAYLIST_INPUT_SENSOR_SETTINGS_LIST,
@@ -230,6 +239,8 @@ enum menu_displaylist_ctl_state
    DISPLAYLIST_OVERLAY_CUSTOM_BUTTONS_LIST,
    DISPLAYLIST_OVERLAY_CUSTOM_BUTTON_LIST,
    DISPLAYLIST_OVERLAY_CUSTOM_INPUT_LIST,
+   DISPLAYLIST_OVERLAY_STROKE_LIST,
+   DISPLAYLIST_OVERLAY_FILL_OPACITY_LIST,
 #endif
    DISPLAYLIST_AI_SERVICE_SETTINGS_LIST,
 #ifdef HAVE_SMBCLIENT
@@ -243,6 +254,7 @@ enum menu_displaylist_ctl_state
    DISPLAYLIST_ONSCREEN_NOTIFICATIONS_SETTINGS_LIST,
    DISPLAYLIST_ONSCREEN_NOTIFICATIONS_VIEWS_SETTINGS_LIST,
    DISPLAYLIST_MENU_FILE_BROWSER_SETTINGS_LIST,
+   DISPLAYLIST_MEDIA_PLAYER_SETTINGS_LIST,
    DISPLAYLIST_MENU_VIEWS_SETTINGS_LIST,
    DISPLAYLIST_QUICK_MENU_VIEWS_SETTINGS_LIST,
    DISPLAYLIST_SETTINGS_VIEWS_SETTINGS_LIST,
@@ -287,6 +299,7 @@ enum menu_displaylist_ctl_state
    DISPLAYLIST_BROWSE_URL_START,
    DISPLAYLIST_LOAD_CONTENT_LIST,
    DISPLAYLIST_LOAD_CONTENT_SPECIAL,
+   DISPLAYLIST_MANUAL_CONTENT_SCAN_DIR_LIST,
    DISPLAYLIST_INFORMATION_LIST,
    DISPLAYLIST_INFORMATION,
    DISPLAYLIST_CONTENT_SETTINGS,
@@ -297,6 +310,24 @@ enum menu_displaylist_ctl_state
    DISPLAYLIST_OPTIONS_DISK,
    DISPLAYLIST_OPTIONS_SHADERS,
    DISPLAYLIST_OPTIONS_OVERRIDES,
+   DISPLAYLIST_SIMPLE_GAMES_LIST,
+   DISPLAYLIST_SIMPLE_SETTINGS_LIST,
+   DISPLAYLIST_SIMPLE_HELP_LIST,
+   DISPLAYLIST_SIMPLE_GAMES_MORE_LIST,
+   DISPLAYLIST_SIMPLE_CONTROLS_LIST,
+   DISPLAYLIST_SIMPLE_SCREEN_LIST,
+   DISPLAYLIST_SIMPLE_SOUND_LIST,
+   DISPLAYLIST_SIMPLE_SAVING_LIST,
+   DISPLAYLIST_SIMPLE_LIBRARY_LIST,
+   DISPLAYLIST_SIMPLE_ACCOUNTS_LIST,
+   DISPLAYLIST_SIMPLE_ACCESSIBILITY_LIST,
+   DISPLAYLIST_SIMPLE_INTERFACE_LIST,
+   DISPLAYLIST_SIMPLE_GAME_CONTROLS_LIST,
+   DISPLAYLIST_SIMPLE_GAME_SCREEN_LIST,
+   DISPLAYLIST_SIMPLE_DOWNLOADS_LIST,
+   DISPLAYLIST_SIMPLE_BOX_ART_LIST,
+   DISPLAYLIST_SIMPLE_KEEP_LIST,
+   DISPLAYLIST_SIMPLE_SETUP_LIST,
    DISPLAYLIST_NETPLAY,
    DISPLAYLIST_ADD_CONTENT_LIST,
    DISPLAYLIST_CONFIGURATIONS_LIST,
@@ -391,6 +422,20 @@ void menu_displaylist_info_free(menu_displaylist_info_t *info);
 void menu_displaylist_validation_dump(rarch_setting_t *list_settings);
 #endif
 
+/* The names of the rows a category of the Simple layout's Settings shows,
+ * its More row aside, into @max strings of @len. Returns how many. */
+unsigned menu_displaylist_simple_names(enum msg_hash_enums row,
+      char *s, size_t len, unsigned max);
+
+/* Whether the Simple layout's row @more opens in place in the simple
+ * driver, and whether it is open */
+bool menu_displaylist_simple_opens(enum msg_hash_enums more);
+/* The Cores page's path for cores without a system */
+#define MENU_SIMPLE_CORES_OTHER "other"
+bool menu_displaylist_simple_is_open(enum msg_hash_enums more);
+void menu_displaylist_simple_toggle(enum msg_hash_enums more);
+void menu_displaylist_simple_close_all(void);
+
 unsigned menu_displaylist_build_list(
       file_list_t *list,
       settings_t *settings,
@@ -402,6 +447,11 @@ void menu_displaylist_info_init(menu_displaylist_info_t *info);
 bool menu_displaylist_ctl(enum menu_displaylist_ctl_state type, menu_displaylist_info_t *info, settings_t *settings);
 
 bool menu_displaylist_has_subsystems(void);
+
+#ifdef HAVE_BLUETOOTH
+/* A Bluetooth scan, its list shown again when it ends. */
+bool menu_displaylist_bluetooth_scan(void);
+#endif
 
 #if defined(HAVE_LIBRETRODB)
 unsigned menu_displaylist_explore(file_list_t *list, settings_t *settings);
@@ -418,6 +468,15 @@ bool menu_displaylist_build_smb_root(char *s, size_t len);
 #endif
 #ifdef HAVE_NFSCLIENT
 bool menu_displaylist_build_nfs_root(char *s, size_t len);
+/* Writes 'path' for a title with the configured export after the server,
+ * returning false when 'path' is not under the configured server or no
+ * export is set. */
+bool menu_displaylist_nfs_title_path(char *s, size_t len, const char *path);
+#endif
+#if defined(HAVE_NFSCLIENT) || defined(HAVE_SMBCLIENT)
+/* True when 'path' is the configured NFS or SMB root without the subdir;
+ * nothing above it can be browsed. */
+bool menu_displaylist_is_network_root(const char *path);
 #endif
 
 void filebrowser_clear_type(void);

@@ -81,16 +81,20 @@
 #include "../../tasks/task_file_transfer.h"
 #include "../../tasks/tasks_internal.h"
 #include "../../input/input_remapping.h"
+#include "../../input/common/input_ignore_devices.h"
 #include "../../paths.h"
 #include "../../playlist.h"
 #include "../../retroarch.h"
 #include "../../runloop.h"
 #include "../../verbosity.h"
-#include "../../lakka.h"
+#include "../../os/lakka/lakka.h"
 #ifdef HAVE_BLUETOOTH
 #include "../../bluetooth/bluetooth_driver.h"
 #endif
 #include "../../gfx/video_display_server.h"
+#ifdef HAVE_VULKAN_CUSTOM_DRIVER
+#include "../../gfx/common/vulkan_custom_driver.h"
+#endif
 #include "../../manual_content_scan.h"
 #ifdef __MACH__
 #include <TargetConditionals.h>
@@ -104,7 +108,7 @@
 #endif
 
 #ifdef __WINRT__
-#include "../../uwp/uwp_func.h"
+#include "../../os/uwp/uwp_func.h"
 #endif
 #if TARGET_OS_IPHONE
 #include "../../ui/drivers/cocoa/apple_platform.h"
@@ -112,16 +116,18 @@
 
 #if defined(ANDROID)
 #include "../../file_path_special.h"
-#include "../../play_feature_delivery/play_feature_delivery.h"
+#include "../../os/android/play_feature_delivery.h"
 #endif
 
 #if defined(HAVE_LIBNX)
-#include "../../switch_performance_profiles.h"
+#include "../../os/libnx/switch_performance_profiles.h"
 #endif
 
 #ifdef HAVE_MIST
 #include "../../steam/steam.h"
 #endif
+
+#include "../../input/drivers_hid/winusb_bind.h"
 
 enum
 {
@@ -146,6 +152,7 @@ enum
    ACTION_OK_SHOW_WIMP,
    ACTION_OK_LOAD_CHEAT_FILE_APPEND,
    ACTION_OK_LOAD_RGUI_MENU_THEME_PRESET,
+   ACTION_OK_LOAD_VULKAN_DRIVER,
    ACTION_OK_SET_MANUAL_CONTENT_SCAN_DAT_FILE
 };
 
@@ -190,7 +197,7 @@ static int (funcname)(const char *path, const char *label, unsigned type, size_t
 #define DEFAULT_ACTION_DIALOG_START_TYPE(funcname, _label, _idx, _cb, _text_type) \
 static int (funcname)(const char *path, const char *label_setting, unsigned type, size_t idx, size_t entry_idx) \
 { \
-   menu_input_ctx_line_t line; \
+   menu_input_ctx_line_t line = {0}; \
    line.label         = _label; \
    line.label_setting = label_setting; \
    line.type          = type; \
@@ -332,6 +339,10 @@ static enum msg_hash_enums action_ok_dl_to_enum(unsigned lbl)
          return MENU_ENUM_LABEL_DEFERRED_DROPDOWN_BOX_LIST_INPUT_DESCRIPTION_KBD;
       case ACTION_OK_DL_DROPDOWN_BOX_LIST_INPUT_SELECT_RESERVED_DEVICE:
          return MENU_ENUM_LABEL_DEFERRED_DROPDOWN_BOX_LIST_INPUT_SELECT_RESERVED_DEVICE;
+      case ACTION_OK_DL_DROPDOWN_BOX_LIST_INPUT_PLAYS_AS:
+         return MENU_ENUM_LABEL_DEFERRED_DROPDOWN_BOX_LIST_INPUT_PLAYS_AS;
+      case ACTION_OK_DL_DROPDOWN_BOX_LIST_INPUT_PLAYS_AS_ADD:
+         return MENU_ENUM_LABEL_DEFERRED_DROPDOWN_BOX_LIST_INPUT_PLAYS_AS_ADD;
 #ifdef ANDROID
       case ACTION_OK_DL_DROPDOWN_BOX_LIST_INPUT_SELECT_PHYSICAL_KEYBOARD:
          return MENU_ENUM_LABEL_DEFERRED_DROPDOWN_BOX_LIST_INPUT_SELECT_PHYSICAL_KEYBOARD;
@@ -390,6 +401,8 @@ static enum msg_hash_enums action_ok_dl_to_enum(unsigned lbl)
          return MENU_ENUM_LABEL_DEFERRED_VIDEO_HDR_SETTINGS_LIST;
       case ACTION_OK_DL_VIDEO_STEREO_SETTINGS_LIST:
          return MENU_ENUM_LABEL_DEFERRED_VIDEO_STEREO_SETTINGS_LIST;
+      case ACTION_OK_DL_VIDEO_DLSS_NR_SETTINGS_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_VIDEO_DLSS_NR_SETTINGS_LIST;
       case ACTION_OK_DL_VIDEO_OUTPUT_SETTINGS_LIST:
          return MENU_ENUM_LABEL_DEFERRED_VIDEO_OUTPUT_SETTINGS_LIST;
       case ACTION_OK_DL_CRT_SWITCHRES_SETTINGS_LIST:
@@ -434,6 +447,10 @@ static enum msg_hash_enums action_ok_dl_to_enum(unsigned lbl)
          return MENU_ENUM_LABEL_DEFERRED_OVERLAY_LAYOUT_PROFILE_LOAD_LIST;
       case ACTION_OK_DL_OVERLAY_BUTTON_STYLE_LIST:
          return MENU_ENUM_LABEL_DEFERRED_OVERLAY_BUTTON_STYLE_LIST;
+      case ACTION_OK_DL_OVERLAY_STROKE_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_OVERLAY_STROKE_LIST;
+      case ACTION_OK_DL_OVERLAY_FILL_OPACITY_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_OVERLAY_FILL_OPACITY_LIST;
       case ACTION_OK_DL_OVERLAY_CUSTOM_BUTTONS_LIST:
          return MENU_ENUM_LABEL_DEFERRED_OVERLAY_CUSTOM_BUTTONS_LIST;
       case ACTION_OK_DL_OVERLAY_CUSTOM_BUTTON_LIST:
@@ -456,6 +473,42 @@ static enum msg_hash_enums action_ok_dl_to_enum(unsigned lbl)
          return MENU_ENUM_LABEL_DEFERRED_QUICK_MENU_VIEWS_SETTINGS_LIST;
       case ACTION_OK_DL_QUICK_MENU_OVERRIDE_OPTIONS_LIST:
          return MENU_ENUM_LABEL_DEFERRED_QUICK_MENU_OVERRIDE_OPTIONS;
+      case ACTION_OK_DL_SIMPLE_GAMES_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_GAMES_LIST;
+      case ACTION_OK_DL_SIMPLE_SETTINGS_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_SETTINGS_LIST;
+      case ACTION_OK_DL_SIMPLE_HELP_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_HELP_LIST;
+      case ACTION_OK_DL_SIMPLE_GAMES_MORE_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_GAMES_MORE_LIST;
+      case ACTION_OK_DL_SIMPLE_CONTROLS_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_CONTROLS_LIST;
+      case ACTION_OK_DL_SIMPLE_SCREEN_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_SCREEN_LIST;
+      case ACTION_OK_DL_SIMPLE_SOUND_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_SOUND_LIST;
+      case ACTION_OK_DL_SIMPLE_SAVING_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_SAVING_LIST;
+      case ACTION_OK_DL_SIMPLE_LIBRARY_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_LIBRARY_LIST;
+      case ACTION_OK_DL_SIMPLE_ACCOUNTS_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_ACCOUNTS_LIST;
+      case ACTION_OK_DL_SIMPLE_ACCESSIBILITY_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_ACCESSIBILITY_LIST;
+      case ACTION_OK_DL_SIMPLE_INTERFACE_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_INTERFACE_LIST;
+      case ACTION_OK_DL_SIMPLE_GAME_CONTROLS_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_GAME_CONTROLS_LIST;
+      case ACTION_OK_DL_SIMPLE_GAME_SCREEN_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_GAME_SCREEN_LIST;
+      case ACTION_OK_DL_SIMPLE_DOWNLOADS_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_DOWNLOADS_LIST;
+      case ACTION_OK_DL_SIMPLE_BOX_ART_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_BOX_ART_LIST;
+      case ACTION_OK_DL_SIMPLE_KEEP_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_KEEP_LIST;
+      case ACTION_OK_DL_SIMPLE_SETUP_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_SETUP_LIST;
       case ACTION_OK_DL_USER_INTERFACE_SETTINGS_LIST:
          return MENU_ENUM_LABEL_DEFERRED_USER_INTERFACE_SETTINGS_LIST;
       case ACTION_OK_DL_AI_SERVICE_SETTINGS_LIST:
@@ -480,6 +533,8 @@ static enum msg_hash_enums action_ok_dl_to_enum(unsigned lbl)
          return MENU_ENUM_LABEL_DEFERRED_MENU_SOUNDS_LIST;
       case ACTION_OK_DL_MENU_FILE_BROWSER_SETTINGS_LIST:
          return MENU_ENUM_LABEL_DEFERRED_MENU_FILE_BROWSER_SETTINGS_LIST;
+      case ACTION_OK_DL_MEDIA_PLAYER_SETTINGS_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_MEDIA_PLAYER_SETTINGS_LIST;
       case ACTION_OK_DL_RETRO_ACHIEVEMENTS_SETTINGS_LIST:
          return MENU_ENUM_LABEL_DEFERRED_RETRO_ACHIEVEMENTS_SETTINGS_LIST;
       case ACTION_OK_DL_CHEEVOS_APPEARANCE_SETTINGS_LIST:
@@ -534,6 +589,8 @@ static enum msg_hash_enums action_ok_dl_to_enum(unsigned lbl)
          return MENU_ENUM_LABEL_DEFERRED_AUDIO_MIXER_SETTINGS_LIST;
       case ACTION_OK_DL_INPUT_RETROPAD_BINDS_LIST:
          return MENU_ENUM_LABEL_DEFERRED_INPUT_RETROPAD_BINDS_LIST;
+      case ACTION_OK_DL_INPUT_CONTROLLERS_LIST:
+         return MENU_ENUM_LABEL_DEFERRED_INPUT_CONTROLLERS_LIST;
       case ACTION_OK_DL_INPUT_HOTKEY_BINDS_LIST:
          return MENU_ENUM_LABEL_DEFERRED_INPUT_HOTKEY_BINDS_LIST;
       case ACTION_OK_DL_RECORDING_SETTINGS_LIST:
@@ -996,6 +1053,22 @@ int generic_action_ok_displaylist_push(
          info.enum_idx      = MENU_ENUM_LABEL_DEFERRED_DROPDOWN_BOX_LIST_INPUT_SELECT_RESERVED_DEVICE;
          dl_type            = DISPLAYLIST_GENERIC;
          break;
+      case ACTION_OK_DL_DROPDOWN_BOX_LIST_INPUT_PLAYS_AS:
+         info.type          = type;
+         info.directory_ptr = idx;
+         info_path          = path;
+         info_label         = MENU_ENUM_LABEL_DEFERRED_DROPDOWN_BOX_LIST_INPUT_PLAYS_AS_STR;
+         info.enum_idx      = MENU_ENUM_LABEL_DEFERRED_DROPDOWN_BOX_LIST_INPUT_PLAYS_AS;
+         dl_type            = DISPLAYLIST_GENERIC;
+         break;
+      case ACTION_OK_DL_DROPDOWN_BOX_LIST_INPUT_PLAYS_AS_ADD:
+         info.type          = type;
+         info.directory_ptr = idx;
+         info_path          = path;
+         info_label         = MENU_ENUM_LABEL_DEFERRED_DROPDOWN_BOX_LIST_INPUT_PLAYS_AS_ADD_STR;
+         info.enum_idx      = MENU_ENUM_LABEL_DEFERRED_DROPDOWN_BOX_LIST_INPUT_PLAYS_AS_ADD;
+         dl_type            = DISPLAYLIST_GENERIC;
+         break;
 #ifdef ANDROID
        case ACTION_OK_DL_DROPDOWN_BOX_LIST_INPUT_SELECT_PHYSICAL_KEYBOARD:
            info.type          = type;
@@ -1358,26 +1431,28 @@ int generic_action_ok_displaylist_push(
          dl_type            = DISPLAYLIST_FILE_BROWSER_SCAN_DIR;
          break;
       case ACTION_OK_DL_MANUAL_SCAN_DIR_LIST:
-         if (*(manual_content_scan_get_scan_single_file_ptr()) == true)
-         {
-            filebrowser_set_type(FILEBROWSER_SCAN_FILE);
-            info.type          = FILE_TYPE_PLAIN;
-            dl_type            = DISPLAYLIST_FILE_BROWSER_SELECT_FILE;
-         }
-         else
-         {
-            filebrowser_set_type(FILEBROWSER_MANUAL_SCAN_DIR);
-            info.type          = FILE_TYPE_DIRECTORY;
-            dl_type            = DISPLAYLIST_FILE_BROWSER_SELECT_DIR;
-         }
+         filebrowser_set_type(FILEBROWSER_MANUAL_SCAN_DIR);
+         info.type          = FILE_TYPE_DIRECTORY;
+         dl_type            = DISPLAYLIST_FILE_BROWSER_SELECT_DIR;
          info.directory_ptr = idx;
-         info_label         = label;
+         info_label         = MENU_ENUM_LABEL_MANUAL_CONTENT_SCAN_DIR_STR;
+         info_path          = new_path;
 
-         action_ok_get_file_browser_start_path(
-               manual_content_scan_get_content_dir_ptr(),
-               new_path, parent_dir, sizeof(parent_dir), true);
-
-         info_path          = parent_dir;
+         /* The stored location's own entry reopens it; the other
+          * places open at their root */
+         if (type == MENU_SETTING_MANUAL_CONTENT_SCAN_DIR)
+         {
+            const char *stored = manual_content_scan_get_content_dir_ptr();
+            info_path          = parent_dir;
+#if defined(HAVE_NFSCLIENT) || defined(HAVE_SMBCLIENT)
+            /* Nothing above a network root can be browsed */
+            if (menu_displaylist_is_network_root(stored))
+               info_path       = stored;
+            else
+#endif
+               action_ok_get_file_browser_start_path(stored,
+                     new_path, parent_dir, sizeof(parent_dir), true);
+         }
          break;
       case ACTION_OK_DL_MANUAL_CONTENT_SCAN_DAT_FILE:
          filebrowser_clear_type();
@@ -1414,6 +1489,20 @@ int generic_action_ok_displaylist_push(
             dl_type            = DISPLAYLIST_FILE_BROWSER_SELECT_FILE;
          }
          break;
+#ifdef HAVE_OVERLAY
+      case ACTION_OK_DL_OVERLAY_GAMEPAD_IMPORT:
+         /* From where Export Gamepads puts them */
+         input_overlay_layout_profiles_export_dir(tmp, sizeof(tmp));
+         if (!path_is_directory(tmp))
+            strlcpy(tmp, settings->paths.directory_overlay, sizeof(tmp));
+         filebrowser_clear_type();
+         info.type          = type;
+         info.directory_ptr = idx;
+         info_path          = tmp;
+         info_label         = label;
+         dl_type            = DISPLAYLIST_FILE_BROWSER_SELECT_FILE;
+         break;
+#endif
       case ACTION_OK_DL_OVERRIDE_FILE:
          {
             struct retro_system_info *sysinfo = &runloop_state_get_ptr()->system.info;
@@ -1547,6 +1636,33 @@ int generic_action_ok_displaylist_push(
             info_path          = parent_dir;
          }
          break;
+#ifdef HAVE_VULKAN_CUSTOM_DRIVER
+      case ACTION_OK_DL_VULKAN_DRIVER:
+         {
+            char drivers_dir[DIR_MAX_LENGTH];
+
+            filebrowser_clear_type();
+            info.type          = type;
+            info.directory_ptr = idx;
+            info_label         = label;
+            dl_type            = DISPLAYLIST_FILE_BROWSER_SELECT_FILE;
+
+            fill_pathname_join_special(drivers_dir,
+                  settings->paths.directory_system, "vulkan_drivers",
+                  sizeof(drivers_dir));
+            if (     *settings->paths.directory_system
+                  && !path_is_directory(drivers_dir))
+               path_mkdir(drivers_dir);
+
+            action_ok_get_file_browser_start_path(
+                  settings->paths.path_vulkan_driver,
+                  drivers_dir,
+                  parent_dir, sizeof(parent_dir), true);
+
+            info_path          = parent_dir;
+         }
+         break;
+#endif
       case ACTION_OK_DL_CORE_LIST:
          filebrowser_clear_type();
          info.type          = type;
@@ -1649,6 +1765,10 @@ int generic_action_ok_displaylist_push(
 #if TARGET_OS_IPHONE
          fill_pathname_abbreviate_special(tmp, parent_dir, sizeof(tmp));
          strlcpy(parent_dir, tmp, sizeof(parent_dir));
+#endif
+#if defined(HAVE_NFSCLIENT) || defined(HAVE_SMBCLIENT)
+         if (menu_path && menu_displaylist_is_network_root(menu_path))
+            parent_dir[0] = '\0';
 #endif
 
          info.type          = type;
@@ -1828,6 +1948,7 @@ int generic_action_ok_displaylist_push(
       case ACTION_OK_DL_VIDEO_SETTINGS_LIST:
       case ACTION_OK_DL_VIDEO_HDR_SETTINGS_LIST:
       case ACTION_OK_DL_VIDEO_STEREO_SETTINGS_LIST:
+      case ACTION_OK_DL_VIDEO_DLSS_NR_SETTINGS_LIST:
       case ACTION_OK_DL_VIDEO_SYNCHRONIZATION_SETTINGS_LIST:
       case ACTION_OK_DL_VIDEO_FULLSCREEN_MODE_SETTINGS_LIST:
       case ACTION_OK_DL_VIDEO_WINDOWED_MODE_SETTINGS_LIST:
@@ -1856,6 +1977,8 @@ int generic_action_ok_displaylist_push(
       case ACTION_OK_DL_OVERLAY_CUSTOM_BUTTON_LIST:
       case ACTION_OK_DL_OVERLAY_CUSTOM_INPUT_LIST:
       case ACTION_OK_DL_OVERLAY_BUTTON_STYLE_LIST:
+      case ACTION_OK_DL_OVERLAY_STROKE_LIST:
+      case ACTION_OK_DL_OVERLAY_FILL_OPACITY_LIST:
       case ACTION_OK_DL_MENU_SETTINGS_LIST:
 #ifdef _3DS
       case ACTION_OK_DL_MENU_BOTTOM_SETTINGS_LIST:
@@ -1864,6 +1987,24 @@ int generic_action_ok_displaylist_push(
       case ACTION_OK_DL_SETTINGS_VIEWS_SETTINGS_LIST:
       case ACTION_OK_DL_QUICK_MENU_VIEWS_SETTINGS_LIST:
       case ACTION_OK_DL_QUICK_MENU_OVERRIDE_OPTIONS_LIST:
+      case ACTION_OK_DL_SIMPLE_GAMES_LIST:
+      case ACTION_OK_DL_SIMPLE_SETTINGS_LIST:
+      case ACTION_OK_DL_SIMPLE_HELP_LIST:
+      case ACTION_OK_DL_SIMPLE_GAMES_MORE_LIST:
+      case ACTION_OK_DL_SIMPLE_CONTROLS_LIST:
+      case ACTION_OK_DL_SIMPLE_SCREEN_LIST:
+      case ACTION_OK_DL_SIMPLE_SOUND_LIST:
+      case ACTION_OK_DL_SIMPLE_SAVING_LIST:
+      case ACTION_OK_DL_SIMPLE_LIBRARY_LIST:
+      case ACTION_OK_DL_SIMPLE_ACCOUNTS_LIST:
+      case ACTION_OK_DL_SIMPLE_ACCESSIBILITY_LIST:
+      case ACTION_OK_DL_SIMPLE_INTERFACE_LIST:
+      case ACTION_OK_DL_SIMPLE_GAME_CONTROLS_LIST:
+      case ACTION_OK_DL_SIMPLE_GAME_SCREEN_LIST:
+      case ACTION_OK_DL_SIMPLE_DOWNLOADS_LIST:
+      case ACTION_OK_DL_SIMPLE_BOX_ART_LIST:
+      case ACTION_OK_DL_SIMPLE_KEEP_LIST:
+      case ACTION_OK_DL_SIMPLE_SETUP_LIST:
       case ACTION_OK_DL_USER_INTERFACE_SETTINGS_LIST:
       case ACTION_OK_DL_AI_SERVICE_SETTINGS_LIST:
 #ifdef HAVE_SMBCLIENT
@@ -1878,6 +2019,7 @@ int generic_action_ok_displaylist_push(
       case ACTION_OK_DL_CPU_POLICY_SETTINGS_LIST:
       case ACTION_OK_DL_MENU_SOUNDS_LIST:
       case ACTION_OK_DL_MENU_FILE_BROWSER_SETTINGS_LIST:
+      case ACTION_OK_DL_MEDIA_PLAYER_SETTINGS_LIST:
       case ACTION_OK_DL_RETRO_ACHIEVEMENTS_SETTINGS_LIST:
       case ACTION_OK_DL_CHEEVOS_APPEARANCE_SETTINGS_LIST:
       case ACTION_OK_DL_CHEEVOS_VISIBILITY_SETTINGS_LIST:
@@ -1907,6 +2049,7 @@ int generic_action_ok_displaylist_push(
 #endif
       case ACTION_OK_DL_AUDIO_MIXER_SETTINGS_LIST:
       case ACTION_OK_DL_INPUT_RETROPAD_BINDS_LIST:
+      case ACTION_OK_DL_INPUT_CONTROLLERS_LIST:
       case ACTION_OK_DL_INPUT_HOTKEY_BINDS_LIST:
       case ACTION_OK_DL_RECORDING_SETTINGS_LIST:
       case ACTION_OK_DL_PLAYLIST_SETTINGS_LIST:
@@ -2026,6 +2169,7 @@ static const ok_dl_map_t ok_dl_map[] = {
    { MENU_ENUM_LABEL_VIDEO_SCALING_SETTINGS, ACTION_OK_DL_VIDEO_SCALING_SETTINGS_LIST },
    { MENU_ENUM_LABEL_VIDEO_HDR_SETTINGS, ACTION_OK_DL_VIDEO_HDR_SETTINGS_LIST },
    { MENU_ENUM_LABEL_VIDEO_STEREO_SETTINGS, ACTION_OK_DL_VIDEO_STEREO_SETTINGS_LIST },
+   { MENU_ENUM_LABEL_VIDEO_DLSS_NR_SETTINGS, ACTION_OK_DL_VIDEO_DLSS_NR_SETTINGS_LIST },
    { MENU_ENUM_LABEL_VIDEO_OUTPUT_SETTINGS, ACTION_OK_DL_VIDEO_OUTPUT_SETTINGS_LIST },
    { MENU_ENUM_LABEL_CRT_SWITCHRES_SETTINGS, ACTION_OK_DL_CRT_SWITCHRES_SETTINGS_LIST },
    { MENU_ENUM_LABEL_AUDIO_SETTINGS, ACTION_OK_DL_AUDIO_SETTINGS_LIST },
@@ -2039,6 +2183,7 @@ static const ok_dl_map_t ok_dl_map[] = {
    { MENU_ENUM_LABEL_PLAYLIST_MANAGER_LIST, ACTION_OK_DL_PLAYLIST_MANAGER_LIST },
    { MENU_ENUM_LABEL_RECORDING_SETTINGS, ACTION_OK_DL_RECORDING_SETTINGS_LIST },
    { MENU_ENUM_LABEL_INPUT_RETROPAD_BINDS, ACTION_OK_DL_INPUT_RETROPAD_BINDS_LIST },
+   { MENU_ENUM_LABEL_INPUT_CONTROLLERS, ACTION_OK_DL_INPUT_CONTROLLERS_LIST },
    { MENU_ENUM_LABEL_INPUT_HOTKEY_BINDS, ACTION_OK_DL_INPUT_HOTKEY_BINDS_LIST },
    { MENU_ENUM_LABEL_ACCOUNTS_YOUTUBE, ACTION_OK_DL_ACCOUNTS_YOUTUBE_LIST },
    { MENU_ENUM_LABEL_ACCOUNTS_TWITCH, ACTION_OK_DL_ACCOUNTS_TWITCH_LIST },
@@ -2072,6 +2217,8 @@ static const ok_dl_map_t ok_dl_map[] = {
    { MENU_ENUM_LABEL_OVERLAY_LAYOUT_CONTROLS, ACTION_OK_DL_OVERLAY_LAYOUT_CONTROLS_LIST },
    { MENU_ENUM_LABEL_OVERLAY_LAYOUT_PROFILE_LOAD, ACTION_OK_DL_OVERLAY_LAYOUT_PROFILE_LOAD_LIST },
    { MENU_ENUM_LABEL_OVERLAY_LAYOUT_STYLE, ACTION_OK_DL_OVERLAY_BUTTON_STYLE_LIST },
+   { MENU_ENUM_LABEL_OVERLAY_LAYOUT_STROKE, ACTION_OK_DL_OVERLAY_STROKE_LIST },
+   { MENU_ENUM_LABEL_OVERLAY_LAYOUT_FILL_OPACITY, ACTION_OK_DL_OVERLAY_FILL_OPACITY_LIST },
    { MENU_ENUM_LABEL_OVERLAY_LAYOUT_PROFILE_DELETE, ACTION_OK_DL_OVERLAY_LAYOUT_PROFILE_DELETE_LIST },
    { MENU_ENUM_LABEL_OVERLAY_CUSTOM_BUTTONS, ACTION_OK_DL_OVERLAY_CUSTOM_BUTTONS_LIST },
    { MENU_ENUM_LABEL_OVERLAY_CUSTOM_INPUT, ACTION_OK_DL_OVERLAY_CUSTOM_INPUT_LIST },
@@ -2079,6 +2226,29 @@ static const ok_dl_map_t ok_dl_map[] = {
    { MENU_ENUM_LABEL_MENU_SETTINGS, ACTION_OK_DL_MENU_SETTINGS_LIST },
    { MENU_ENUM_LABEL_MENU_VIEWS_SETTINGS, ACTION_OK_DL_MENU_VIEWS_SETTINGS_LIST },
    { MENU_ENUM_LABEL_QUICK_MENU_OVERRIDE_OPTIONS, ACTION_OK_DL_QUICK_MENU_OVERRIDE_OPTIONS_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_GAMES, ACTION_OK_DL_SIMPLE_GAMES_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_CONTROLS, ACTION_OK_DL_SIMPLE_CONTROLS_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_CONTROLS_MORE, ACTION_OK_DL_INPUT_SETTINGS_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_SCREEN, ACTION_OK_DL_SIMPLE_SCREEN_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_SCREEN_MORE, ACTION_OK_DL_VIDEO_SETTINGS_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_SOUND, ACTION_OK_DL_SIMPLE_SOUND_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_SOUND_MORE, ACTION_OK_DL_AUDIO_SETTINGS_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_SAVING, ACTION_OK_DL_SIMPLE_SAVING_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_SAVING_MORE, ACTION_OK_DL_SAVING_SETTINGS_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_LIBRARY_MORE, ACTION_OK_DL_PLAYLIST_SETTINGS_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_ACCOUNTS_MORE, ACTION_OK_DL_USER_SETTINGS_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_INTERFACE_MORE, ACTION_OK_DL_USER_INTERFACE_SETTINGS_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_ACCESSIBILITY, ACTION_OK_DL_SIMPLE_ACCESSIBILITY_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_GAME_CONTROLS, ACTION_OK_DL_SIMPLE_GAME_CONTROLS_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_GAME_SCREEN, ACTION_OK_DL_SIMPLE_GAME_SCREEN_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_DOWNLOADS, ACTION_OK_DL_SIMPLE_DOWNLOADS_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_BOX_ART, ACTION_OK_DL_SIMPLE_BOX_ART_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_LIBRARY, ACTION_OK_DL_SIMPLE_LIBRARY_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_ACCOUNTS, ACTION_OK_DL_SIMPLE_ACCOUNTS_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_INTERFACE, ACTION_OK_DL_SIMPLE_INTERFACE_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_SETTINGS, ACTION_OK_DL_SIMPLE_SETTINGS_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_HELP, ACTION_OK_DL_SIMPLE_HELP_LIST },
+   { MENU_ENUM_LABEL_SIMPLE_GAMES_MORE, ACTION_OK_DL_SIMPLE_GAMES_MORE_LIST },
    { MENU_ENUM_LABEL_SETTINGS_VIEWS_SETTINGS, ACTION_OK_DL_SETTINGS_VIEWS_SETTINGS_LIST },
    { MENU_ENUM_LABEL_QUICK_MENU_VIEWS_SETTINGS, ACTION_OK_DL_QUICK_MENU_VIEWS_SETTINGS_LIST },
    { MENU_ENUM_LABEL_USER_INTERFACE_SETTINGS, ACTION_OK_DL_USER_INTERFACE_SETTINGS_LIST },
@@ -2087,6 +2257,7 @@ static const ok_dl_map_t ok_dl_map[] = {
    { MENU_ENUM_LABEL_CPU_POLICY_ENTRY, ACTION_OK_DL_CPU_POLICY_SETTINGS_LIST },
    { MENU_ENUM_LABEL_MENU_SOUNDS, ACTION_OK_DL_MENU_SOUNDS_LIST },
    { MENU_ENUM_LABEL_MENU_FILE_BROWSER_SETTINGS, ACTION_OK_DL_MENU_FILE_BROWSER_SETTINGS_LIST },
+   { MENU_ENUM_LABEL_MEDIA_PLAYER_SETTINGS, ACTION_OK_DL_MEDIA_PLAYER_SETTINGS_LIST },
    { MENU_ENUM_LABEL_RETRO_ACHIEVEMENTS_SETTINGS, ACTION_OK_DL_RETRO_ACHIEVEMENTS_SETTINGS_LIST },
    { MENU_ENUM_LABEL_CHEEVOS_APPEARANCE_SETTINGS, ACTION_OK_DL_CHEEVOS_APPEARANCE_SETTINGS_LIST },
    { MENU_ENUM_LABEL_CHEEVOS_VISIBILITY_SETTINGS, ACTION_OK_DL_CHEEVOS_VISIBILITY_SETTINGS_LIST },
@@ -2657,11 +2828,19 @@ static int generic_action_ok(const char *path,
          break;
       case ACTION_OK_LOAD_OVERRIDE_FILE:
 #ifdef HAVE_CONFIGFILE
-         flush_char = msg_hash_to_str(flush_id);
-         config_unload_override();
+         {
+            uint8_t before[MAX_USERS];
+            input_config_plays_as_players(before);
+            flush_char = msg_hash_to_str(flush_id);
+            config_unload_override();
 
-         if (!config_load_override_file(action_path))
-            return -1;
+            if (!config_load_override_file(action_path))
+            {
+               input_autoconfigure_plays_as_reread(before);
+               return -1;
+            }
+            input_autoconfigure_plays_as_reread(before);
+         }
 #endif
          break;
       case ACTION_OK_LOAD_CHEAT_FILE:
@@ -2689,6 +2868,17 @@ static int generic_action_ok(const char *path,
                   settings->paths.path_rgui_theme_preset, action_path);
          }
          break;
+#ifdef HAVE_VULKAN_CUSTOM_DRIVER
+      case ACTION_OK_LOAD_VULKAN_DRIVER:
+         flush_char = MENU_ENUM_LABEL_DEFERRED_VIDEO_OUTPUT_SETTINGS_LIST_STR;
+         if (settings)
+         {
+            configuration_set_string(settings,
+                  settings->paths.path_vulkan_driver, action_path);
+            vulkan_custom_driver_picked(settings->paths.path_vulkan_driver);
+         }
+         break;
+#endif
       case ACTION_OK_SUBSYSTEM_ADD:
          /* Return to the subsystem list (which rebuilds to offer the
           * next required ROM, or the Load entry once all are set)
@@ -2903,6 +3093,9 @@ DEFAULT_ACTION_OK_SET(action_ok_shader_preset_load,   ACTION_OK_LOAD_PRESET,    
 DEFAULT_ACTION_OK_SET(action_ok_shader_pass_load,     ACTION_OK_LOAD_SHADER_PASS,      MENU_ENUM_LABEL_SHADER_OPTIONS)
 #endif
 DEFAULT_ACTION_OK_SET(action_ok_rgui_menu_theme_preset_load,  ACTION_OK_LOAD_RGUI_MENU_THEME_PRESET,  MENU_ENUM_LABEL_MENU_SETTINGS)
+#ifdef HAVE_VULKAN_CUSTOM_DRIVER
+DEFAULT_ACTION_OK_SET(action_ok_vulkan_driver_load,  ACTION_OK_LOAD_VULKAN_DRIVER,  MENU_ENUM_LABEL_DEFERRED_VIDEO_OUTPUT_SETTINGS_LIST)
+#endif
 DEFAULT_ACTION_OK_SET(action_ok_set_manual_content_scan_dat_file, ACTION_OK_SET_MANUAL_CONTENT_SCAN_DAT_FILE, MENU_ENUM_LABEL_DEFERRED_MANUAL_CONTENT_SCAN_LIST)
 
 static int action_ok_file_load(const char *path,
@@ -3013,6 +3206,63 @@ static bool playlist_entry_path_is_valid(const char *entry_path)
    }
 
    return path_is_valid(entry_path);
+}
+
+static void action_ok_game_failed(const char *content_path,
+      const char *core_path);
+
+/* Simple layout's Continue: the newest History entry, with its core */
+static int action_ok_simple_continue(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   char content_path[PATH_MAX_LENGTH];
+   char content_label[NAME_MAX_LENGTH];
+   char core_path[PATH_MAX_LENGTH];
+   const struct playlist_entry *entry = NULL;
+   core_info_t *core_info             = NULL;
+   playlist_t *history                = g_defaults.content_history;
+
+   content_path[0] = '\0';
+   core_path[0]    = '\0';
+
+   if (history && playlist_size(history) > 0)
+      playlist_get_index(history, 0, &entry);
+
+   if (     entry
+         && entry->path && *entry->path
+         && playlist_entry_has_core(entry))
+   {
+      bool builtin = string_ends_with_size(entry->core_path, "builtin",
+            strlen(entry->core_path), STRLEN_CONST("builtin"));
+
+      strlcpy(content_path, entry->path, sizeof(content_path));
+      playlist_resolve_path(PLAYLIST_LOAD, false,
+            content_path, sizeof(content_path));
+      content_label[0] = '\0';
+      if (entry->label && *entry->label)
+         strlcpy(content_label, entry->label, sizeof(content_label));
+
+      if (builtin)
+         strlcpy(core_path, entry->core_path, sizeof(core_path));
+      else if (     (core_info = playlist_entry_get_core_info(entry))
+                 && core_info->path && *core_info->path)
+         strlcpy(core_path, core_info->path, sizeof(core_path));
+      else
+      {
+         strlcpy(core_path, entry->core_path, sizeof(core_path));
+         playlist_resolve_path(PLAYLIST_LOAD, true,
+               core_path, sizeof(core_path));
+      }
+
+      if (     (builtin || path_is_valid(core_path))
+            && playlist_entry_path_is_valid(content_path))
+         return default_action_ok_load_content_from_playlist_from_menu(
+               core_path, content_path,
+               *content_label ? content_label : NULL);
+   }
+
+   action_ok_game_failed(content_path, core_path);
+   return 0;
 }
 
 static int action_ok_playlist_entry_collection(const char *path,
@@ -3271,12 +3521,7 @@ static int action_ok_playlist_entry_collection(const char *path,
          core_path, content_path, *content_label ? content_label : NULL);
 
 error:
-   {
-      const char *_msg = msg_hash_to_str(MSG_FAILED_TO_LOAD_FROM_PLAYLIST);
-      RARCH_ERR("[Content] %s\n", _msg);
-      runloop_msg_queue_push(_msg, strlen(_msg), 1, 100, true, NULL,
-            MESSAGE_QUEUE_ICON_DEFAULT, MESSAGE_QUEUE_CATEGORY_ERROR);
-   }
+   action_ok_game_failed(content_path, core_path);
 
    /* Single-click playlist return */
    if (settings->bools.input_menu_singleclick_playlists)
@@ -3603,6 +3848,13 @@ static int action_ok_bluetooth(const char *path, const char *label,
 
    return 0;
 }
+
+static int action_ok_bluetooth_scan(const char *path, const char *label,
+         unsigned type, size_t idx, size_t entry_idx)
+{
+   menu_displaylist_bluetooth_scan();
+   return 0;
+}
 #endif
 
 #ifdef HAVE_NETWORKING
@@ -3628,7 +3880,7 @@ static void menu_input_wifi_cb(void *userdata, const char *passphrase)
 static int action_ok_wifi(const char *path, const char *label_setting,
       unsigned type, size_t idx, size_t entry_idx)
 {
-   menu_input_ctx_line_t line;
+   menu_input_ctx_line_t line = {0};
    wifi_network_scan_t* scan = driver_wifi_get_ssids();
    if (idx >= RBUF_LEN(scan->net_list))
       return -1;
@@ -4103,7 +4355,7 @@ DEFAULT_ACTION_DIALOG_START_TYPE(action_ok_disable_kiosk_mode,
 static int action_ok_rename_entry(const char *path,
       const char *label_setting, unsigned type, size_t idx, size_t entry_idx)
 {
-   menu_input_ctx_line_t line;
+   menu_input_ctx_line_t line = {0};
    playlist_t *playlist;
    const struct playlist_entry *entry = NULL;
 
@@ -4113,14 +4365,15 @@ static int action_ok_rename_entry(const char *path,
    line.idx                           = (unsigned)entry_idx;
    line.text_type                     = MENU_INPUT_DIALOG_KB_TYPE_TEXT;
    line.cb                            = menu_input_st_string_cb_rename_entry;
-
-   if (!menu_input_dialog_start(&line))
-      return -1;
+   line.dialog_type                   = MENU_INPUT_DIALOG_TYPE_EDIT;
 
    if ((playlist = playlist_get_cached()))
       playlist_get_index(playlist, entry_idx, &entry);
-   if (entry && entry->label && *entry->label)
-      input_driver_keyboard_line_append(entry->label, strlen(entry->label));
+   if (entry)
+      line.initial_text = entry->label;
+
+   if (!menu_input_dialog_start(&line))
+      return -1;
 
    return 0;
 }
@@ -4523,12 +4776,15 @@ static int action_ok_override_unload(const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
 #ifdef HAVE_CONFIGFILE
+   uint8_t before[MAX_USERS];
+   input_config_plays_as_players(before);
    if (config_unload_override())
    {
       const char *_msg = msg_hash_to_str(MSG_OVERRIDES_UNLOADED_SUCCESSFULLY);
       runloop_msg_queue_push(_msg, strlen(_msg), 1, 100, true, NULL,
             MESSAGE_QUEUE_ICON_DEFAULT, MESSAGE_QUEUE_CATEGORY_SUCCESS);
    }
+   input_autoconfigure_plays_as_reread(before);
 #endif
    return 0;
 }
@@ -4542,10 +4798,93 @@ int action_ok_path_use_directory(const char *path,
 }
 
 #ifdef HAVE_LIBRETRODB
+static void simple_setup_scan_folder(const char *dir);
+
 static int action_ok_path_scan_directory(const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
+   /* The folder for Quick Setup, which the browser was opened from */
+   if (menu_driver_layout_simple())
+   {
+      size_t i;
+      menu_list_t *menu_list = menu_state_get_ptr()->entries.list;
+      file_list_t *stack     = menu_list ? MENU_LIST_GET(menu_list, 0)
+         : NULL;
+      for (i = 0; stack && i < stack->size; i++)
+         if (string_is_equal(stack->list[i].label,
+                  MENU_ENUM_LABEL_DEFERRED_SIMPLE_SETUP_LIST_STR))
+         {
+            char dir[PATH_MAX_LENGTH];
+            const char *menu_path = NULL;
+            menu_entries_get_last_stack(&menu_path, NULL, NULL, NULL, NULL);
+            fill_pathname_expand_special(dir, menu_path ? menu_path : "",
+                  sizeof(dir));
+            menu_entries_flush_stack(
+                  MENU_ENUM_LABEL_DEFERRED_SIMPLE_SETUP_LIST_STR, 0);
+            simple_setup_scan_folder(dir);
+            return 0;
+         }
+   }
    return action_scan_directory(NULL, label, type, idx);
+}
+#endif
+
+static void action_ok_manual_content_scan_set_dir_kind(
+      const char *content_dir, enum manual_content_scan_path_kind kind)
+{
+#ifdef HAVE_COCOATOUCH
+   /* For iOS, set the path using realpath because the path name
+    * can start with /private and this ensures the path starts with it.
+    * This will allow the path to be properly substituted when
+    * fill_pathname_expand_special() is called. */
+   char tmp_dir[PATH_MAX_LENGTH];
+   char *real_dir = NULL;
+   fill_pathname_expand_special(tmp_dir, content_dir, sizeof(tmp_dir));
+   if ((real_dir = realpath(tmp_dir, NULL)))
+      content_dir = real_dir;
+#endif
+
+   /* 'Reset' file browser */
+   filebrowser_clear_type();
+
+   /* Update manual content scan settings */
+   manual_content_scan_set_menu_content_dir_kind(content_dir, kind);
+#ifdef HAVE_COCOATOUCH
+   free(real_dir);
+#endif
+
+   /* Return to 'manual content scan' menu */
+   menu_entries_flush_stack(MENU_ENUM_LABEL_DEFERRED_MANUAL_CONTENT_SCAN_LIST_STR, 0);
+}
+
+/* Also called by the Apple file pickers opened from Content Location. */
+void action_ok_manual_content_scan_set_dir(const char *content_dir)
+{
+   action_ok_manual_content_scan_set_dir_kind(content_dir,
+         MANUAL_CONTENT_SCAN_PATH_UNKNOWN);
+}
+
+/* Whether Content Location's list of places or its browser, or a
+ * folder entered from it, is the current menu. Back leaves the browser
+ * type set; a folder entered keeps the browser's label. */
+bool action_ok_manual_content_scan_dir_browsing(void)
+{
+   const char *menu_label = NULL;
+   if (filebrowser_get_type() != FILEBROWSER_MANUAL_SCAN_DIR)
+      return false;
+   menu_entries_get_last_stack(NULL, &menu_label, NULL, NULL, NULL);
+   return string_is_equal(menu_label,
+         MENU_ENUM_LABEL_MANUAL_CONTENT_SCAN_DIR_STR)
+       || string_is_equal(menu_label,
+         MENU_ENUM_LABEL_DEFERRED_MANUAL_CONTENT_SCAN_DIR_LIST_STR);
+}
+
+#ifdef HAVE_LIBRETRODB
+/* Scan File: OK on a file scans it, as the Scan action does. */
+static int action_ok_path_scan_file(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   return action_scan_file(path, label, type, idx);
 }
 #endif
 
@@ -4555,54 +4894,35 @@ static int action_ok_path_manual_scan_directory(const char *path,
 #if TARGET_OS_IPHONE
    char dir_path[DIR_MAX_LENGTH];
 #endif
-   char content_dir[DIR_MAX_LENGTH];
-   unsigned flush_type    = 0;
+   char content_dir[PATH_MAX_LENGTH];
    const char *menu_path  = NULL;
 
    content_dir[0]         = '\0';
 
-   if (filebrowser_get_type() == FILEBROWSER_SCAN_FILE)
-   {
-      menu_entries_get_last_stack(&menu_path, NULL, NULL, NULL, NULL);
+   menu_entries_get_last_stack(&menu_path, NULL, NULL, NULL, NULL);
 
+   /* The folder entry picks the folder, any other entry its file */
+   if (type == FILE_TYPE_MANUAL_SCAN_DIRECTORY)
+   {
+      if (menu_path && *menu_path)
+         strlcpy(content_dir, menu_path, sizeof(content_dir));
+   }
+   else
+   {
 #if TARGET_OS_IPHONE
       fill_pathname_expand_special(dir_path, menu_path, sizeof(dir_path));
       menu_path = dir_path;
 #endif
-
-      fill_pathname_join_special(content_dir, menu_path, path, sizeof(content_dir));
+      /* A path that does not fit is refused, not cut short */
+      if (   !menu_path
+          || fill_pathname_join_special(content_dir, menu_path, path,
+               sizeof(content_dir)) >= sizeof(content_dir))
+         return 0;
    }
-   else
-   {
-      /* Get user-selected scan directory */
-      menu_entries_get_last_stack(&menu_path,
-            NULL, NULL, NULL, NULL);
-      if (menu_path && *menu_path)
-         strlcpy(content_dir, menu_path, sizeof(content_dir));
-   }
-   /* 'Reset' file browser */
-   filebrowser_clear_type();
 
-
-#ifdef HAVE_COCOATOUCH
-   {
-      /* For iOS, set the path using realpath because the path name
-       * can start with /private and this ensures the path starts with it.
-       * This will allow the path to be properly substituted when
-       * fill_pathname_expand_special() is called. */
-      char tmp_dir[DIR_MAX_LENGTH];
-      tmp_dir[0] = '\0';
-      fill_pathname_expand_special(tmp_dir, content_dir, sizeof(content_dir));
-      realpath(tmp_dir, content_dir);
-   }
-#endif
-
-   /* Update manual content scan settings */
-   manual_content_scan_set_menu_content_dir(content_dir);
-
-   /* Return to 'manual content scan' menu */
-   menu_entries_flush_stack(MENU_ENUM_LABEL_DEFERRED_MANUAL_CONTENT_SCAN_LIST_STR, flush_type);
-
+   action_ok_manual_content_scan_set_dir_kind(content_dir,
+         type == FILE_TYPE_MANUAL_SCAN_DIRECTORY
+         ? MANUAL_CONTENT_SCAN_PATH_FOLDER : MANUAL_CONTENT_SCAN_PATH_FILE);
    return 0;
 }
 
@@ -4903,6 +5223,97 @@ static int action_ok_input_bt_pair(const char *path,
    menu_st->flags &= ~MENU_ST_FLAG_PREVENT_POPULATE;
    return 0;
 }
+
+/* Information > Input Information: the model of controller on the
+ * entry's port left out, or one left out read again; the controller
+ * driver is restarted for it, as only a connect looks. */
+static int action_ok_input_device_ignore_change(size_t entry_idx,
+      bool ignore)
+{
+   char msg[128];
+   size_t _len               = 0;
+   uint16_t vid              = 0;
+   uint16_t pid              = 0;
+   settings_t *settings      = config_get_ptr();
+   struct menu_state *menu_st = menu_state_get_ptr();
+   char *list                = settings->arrays.input_ignore_devices;
+
+   if (ignore)
+   {
+      vid = input_config_get_device_vid((unsigned)entry_idx);
+      pid = input_config_get_device_pid((unsigned)entry_idx);
+      if (     (!vid && !pid)
+            || !input_ignore_devices_add(list,
+               sizeof(settings->arrays.input_ignore_devices), vid, pid))
+         return 0;
+      _len = snprintf(msg, sizeof(msg),
+            msg_hash_to_str(MSG_INPUT_DEVICE_IGNORED),
+            (unsigned)entry_idx + 1, (unsigned)vid, (unsigned)pid);
+   }
+   else
+   {
+      if (!input_ignore_devices_at(list, (unsigned)entry_idx, &vid, &pid))
+         return 0;
+      input_ignore_devices_remove(list, vid, pid);
+      _len = snprintf(msg, sizeof(msg),
+            msg_hash_to_str(MSG_INPUT_DEVICE_UNIGNORED),
+            (unsigned)vid, (unsigned)pid);
+   }
+   settings->flags |= SETTINGS_FLG_MODIFIED;
+   joypad_driver_reinit(input_driver_current_data(),
+         settings->arrays.input_joypad_driver);
+   runloop_msg_queue_push(msg, _len, 1, 180, true, NULL,
+         MESSAGE_QUEUE_ICON_DEFAULT, MESSAGE_QUEUE_CATEGORY_INFO);
+   menu_st->flags |=  MENU_ST_FLAG_ENTRIES_NEED_REFRESH;
+   menu_st->flags &= ~MENU_ST_FLAG_PREVENT_POPULATE;
+   return 0;
+}
+
+static int action_ok_input_device_ignore(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   return action_ok_input_device_ignore_change(entry_idx, true);
+}
+
+static int action_ok_input_device_unignore(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   return action_ok_input_device_ignore_change(entry_idx, false);
+}
+
+#ifdef HAVE_WINUSB_BIND
+/* Information > Input Information: every DualShock 3 plugged in moved
+ * to WinUSB, or given back to Windows' own driver. */
+static int action_ok_input_ds3_enable(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   winusb_bind_request(WINUSB_BIND_DS3, true);
+   return 0;
+}
+
+static int action_ok_input_ds3_restore(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   winusb_bind_request(WINUSB_BIND_DS3, false);
+   return 0;
+}
+
+/* Information > Input Information: the Wii U GameCube adapters plugged
+ * in moved to WinUSB. */
+static int action_ok_input_gca_enable(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   winusb_bind_request(WINUSB_BIND_GCA, true);
+   return 0;
+}
+
+static int action_ok_input_xid_enable(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   winusb_bind_request(WINUSB_BIND_XID, true);
+   return 0;
+}
+#endif
 
 static int action_ok_start_recording(const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
@@ -5373,12 +5784,22 @@ static int action_ok_undo_save_state(const char *path,
 
 #ifdef HAVE_NETWORKING
 
+#if defined(HAVE_LIBRETRODB) && defined(HAVE_COMPRESSION)
+/* The databases are being fetched; and as that ends, well or not */
+static bool simple_setup_db_busy;
+static void simple_setup_db_done(void);
+#endif
+
 #ifdef HAVE_COMPRESSION
 static void cb_decompressed(retro_task_t *task,
       void *task_data, void *user_data, const char *err)
 {
    decompress_task_data_t *dec = (decompress_task_data_t*)task_data;
 
+#ifdef HAVE_LIBRETRODB
+   if ((unsigned)(uintptr_t)user_data == MENU_ENUM_LABEL_CB_UPDATE_DATABASES)
+      simple_setup_db_done();
+#endif
    if (dec && !err)
    {
       unsigned enum_idx = (unsigned)(uintptr_t)user_data;
@@ -5495,6 +5916,16 @@ static int action_ok_core_updater_list(const char *path,
 
       /* Push core list update task */
       task_push_get_core_updater_list(core_list, false, true);
+   }
+
+   /* The Simple menu's list has a system in its path, or none. It is
+    * filled in once the task ends, so start it at the top here */
+   if (menu_driver_layout_simple())
+   {
+      int ret = generic_action_ok_displaylist_push("", NULL,
+            label, type, idx, entry_idx, ACTION_OK_DL_CORE_UPDATER_LIST);
+      menu_state_get_ptr()->selection_ptr = 0;
+      return ret;
    }
 
    return generic_action_ok_displaylist_push(
@@ -5935,6 +6366,12 @@ void cb_generic_download(retro_task_t *task,
 #endif
 
 finish:
+#if defined(HAVE_LIBRETRODB) && defined(HAVE_COMPRESSION)
+   /* Else it is extracted next */
+   if (     transf && (err || !data)
+         && transf->enum_idx == MENU_ENUM_LABEL_CB_UPDATE_DATABASES)
+      simple_setup_db_done();
+#endif
    if (err)
    {
       RARCH_ERR("[Updater] Download of \"%s\" failed: %s.\n",
@@ -6244,6 +6681,7 @@ static int action_ok_sideload_core(const char *path,
 {
    const char *menu_path    = NULL;
    bool core_loaded         = false;
+   bool pushed;
    menu_handle_t *menu      = menu_state_get_ptr()->driver_data;
    settings_t *settings     = config_get_ptr();
    const char *dir_libretro = settings->paths.directory_libretro;
@@ -6260,21 +6698,35 @@ static int action_ok_sideload_core(const char *path,
       char backup_path[PATH_MAX_LENGTH];
       fill_pathname_join_special(
             backup_path, menu_path, path, sizeof(backup_path));
-      task_push_core_restore(backup_path, dir_libretro, &core_loaded);
+      pushed = task_push_core_restore(backup_path, dir_libretro, &core_loaded);
    }
    else
-      task_push_core_restore(path, dir_libretro, &core_loaded);
+      pushed = task_push_core_restore(path, dir_libretro, &core_loaded);
 
    /* Flush stack
     * > Since the 'sideload core' option is present
     *   in several locations, can't flush to a predefined
-    *   level - just go to the top */
-   menu_entries_flush_stack(NULL, 0);
+    *   level - just go to the top
+    * > Only for a sideload that started: one refused leaves the
+    *   user where they were, with the reason on screen */
+   if (pushed)
+      menu_entries_flush_stack(NULL, 0);
 
    return 0;
 }
 
 #ifdef HAVE_NETWORKING
+/* An Online Updater bundle (assets, autoconfig, core info, databases,
+ * overlays...) by its CB enum, for callers outside a menu entry */
+int action_ok_download_bundle(enum msg_hash_enums enum_idx)
+{
+#if defined(HAVE_LIBRETRODB) && defined(HAVE_COMPRESSION)
+   if (enum_idx == MENU_ENUM_LABEL_CB_UPDATE_DATABASES)
+      simple_setup_db_busy = true;
+#endif
+   return action_ok_download_generic("", "", NULL, 0, 0, 0, enum_idx);
+}
+
 DEFAULT_ACTION_OK_DOWNLOAD(action_ok_core_system_files_download, MENU_ENUM_LABEL_CB_CORE_SYSTEM_FILES_DOWNLOAD)
 DEFAULT_ACTION_OK_DOWNLOAD(action_ok_core_content_thumbnails, MENU_ENUM_LABEL_CB_CORE_THUMBNAILS_DOWNLOAD)
 DEFAULT_ACTION_OK_DOWNLOAD(action_ok_download_url, MENU_ENUM_LABEL_CB_DOWNLOAD_URL)
@@ -6356,6 +6808,10 @@ static int action_ok_core_options_flush(const char *path,
    return 0;
 }
 
+#if defined(_MSC_VER) && _MSC_VER == 1400
+/* VC8's optimizer crashes on this function in Griffin builds. */
+#pragma optimize("", off)
+#endif
 static int action_ok_dialog_init(struct menu_state *menu_st)
 {
    menu_displaylist_info_t info;
@@ -6394,6 +6850,10 @@ error:
    return -1;
 }
 
+#if defined(_MSC_VER) && _MSC_VER == 1400
+#pragma optimize("", on)
+#endif
+
 int action_ok_quit(const char *path, const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
    settings_t *settings       = config_get_ptr();
@@ -6405,6 +6865,38 @@ int action_ok_quit(const char *path, const char *label, unsigned type, size_t id
       return action_ok_dialog_init(menu_st);
    }
    return generic_action_ok_command(CMD_EVENT_QUIT);
+}
+
+/* Says why a game did not start. In the Simple layout, in plain words,
+ * and with a way to allow its folder where the system has to. */
+static void action_ok_game_failed(const char *content_path,
+      const char *core_path)
+{
+   bool simple            = menu_driver_layout_simple();
+   bool file_ok           = playlist_entry_path_is_valid(content_path);
+   enum msg_hash_enums id = MSG_FAILED_TO_LOAD_FROM_PLAYLIST;
+   const char *_msg       = NULL;
+
+#if defined(ANDROID) && defined(HAVE_SAF)
+   if (     simple && !file_ok
+         && string_starts_with_size(content_path, "saf://",
+            STRLEN_CONST("saf://")))
+   {
+      struct menu_state *menu_st = menu_state_get_ptr();
+      menu_dialog_confirm_set(menu_st, MSG_SIMPLE_GAME_FOLDER,
+            CMD_EVENT_MENU_CHOOSE_FOLDER);
+      action_ok_dialog_init(menu_st);
+      return;
+   }
+#endif
+   if (simple && content_path && *content_path && !file_ok)
+      id = MSG_SIMPLE_GAME_FILE;
+   else if (simple && core_path && *core_path && !path_is_valid(core_path))
+      id = MSG_SIMPLE_GAME_CORE;
+   _msg = msg_hash_to_str(id);
+   RARCH_ERR("[Content] %s\n", _msg);
+   runloop_msg_queue_push(_msg, strlen(_msg), 1, simple ? 300 : 100, true,
+         NULL, MESSAGE_QUEUE_ICON_DEFAULT, MESSAGE_QUEUE_CATEGORY_ERROR);
 }
 
 int action_ok_restart_content(const char *path, const char *label, unsigned type, size_t idx, size_t entry_idx)
@@ -6452,11 +6944,66 @@ static int action_ok_overlay_edit_layout(const char *path,
    return generic_action_ok_command(CMD_EVENT_RESUME);
 }
 
+static int action_ok_overlay_gamepad_export(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   char dir[DIR_MAX_LENGTH];
+   char _msg[DIR_MAX_LENGTH + 64];
+   size_t _len;
+   int count = input_overlay_layout_profiles_export();
+   input_overlay_layout_profiles_export_dir(dir, sizeof(dir));
+   if (count < 0)
+      _len = snprintf(_msg, sizeof(_msg),
+            msg_hash_to_str(MSG_OVERLAY_GAMEPADS_EXPORT_FAILED), dir);
+   else
+      _len = snprintf(_msg, sizeof(_msg),
+            msg_hash_to_str(MSG_OVERLAY_GAMEPADS_EXPORTED), count, dir);
+   runloop_msg_queue_push(_msg, MIN(_len, sizeof(_msg) - 1), 1, 240, true,
+         NULL, MESSAGE_QUEUE_ICON_DEFAULT, MESSAGE_QUEUE_CATEGORY_INFO);
+   return count < 0 ? -1 : 0;
+}
+
+/* A gamepad file picked to import: asked about first, as Quit is */
+static int action_ok_overlay_gamepad_import_file(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   char file[PATH_MAX_LENGTH];
+   const char *menu_path      = NULL;
+   struct menu_state *menu_st = menu_state_get_ptr();
+   settings_t *settings       = config_get_ptr();
+
+   menu_entries_get_last_stack(&menu_path, NULL, NULL, NULL, NULL);
+   if (!path || !*path)
+      return -1;
+   fill_pathname_join_special(file, menu_path ? menu_path : "", path,
+         sizeof(file));
+   input_overlay_layout_profile_import_ask(file);
+   if (settings->bools.menu_show_confirm)
+   {
+      menu_dialog_confirm_set(menu_st,
+            MSG_OVERLAY_GAMEPAD_IMPORT_CONFIRM,
+            CMD_EVENT_OVERLAY_GAMEPAD_IMPORT);
+      return action_ok_dialog_init(menu_st);
+   }
+   return generic_action_ok_command(CMD_EVENT_OVERLAY_GAMEPAD_IMPORT);
+}
+
+/* Asked about first, as Quit is, when confirmations are shown */
 static int action_ok_overlay_reset_layout(const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
-   input_overlay_layout_reset();
-   return 0;
+   settings_t *settings = config_get_ptr();
+   if (settings->bools.menu_show_confirm)
+   {
+      struct menu_state *menu_st = menu_state_get_ptr();
+      menu_dialog_confirm_set(menu_st,
+            input_overlay_layout_reset_shown()
+               ? MSG_OVERLAY_LAYOUT_RESET_SHOWN_CONFIRM
+               : MSG_OVERLAY_LAYOUT_RESET_CONFIRM,
+            CMD_EVENT_OVERLAY_GAMEPAD_RESET);
+      return action_ok_dialog_init(menu_st);
+   }
+   return generic_action_ok_command(CMD_EVENT_OVERLAY_GAMEPAD_RESET);
 }
 
 static int action_ok_overlay_layout_fill(const char *path,
@@ -6465,10 +7012,24 @@ static int action_ok_overlay_layout_fill(const char *path,
    return input_overlay_layout_filled_toggle() ? 0 : -1;
 }
 
-static int action_ok_overlay_layout_stroke(const char *path,
+/* An opacity picked from Fill Opacity's list, and back to its row */
+static int action_ok_overlay_layout_fill_opacity_item(const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
-   return input_overlay_layout_stroke_step(1) ? 0 : -1;
+   if (!input_overlay_layout_fill_opacity_set((unsigned)entry_idx))
+      return -1;
+   menu_displaylist_overlay_style_row = 3;
+   return action_cancel_pop_default(NULL, NULL, 0, 0);
+}
+
+/* A width picked from Stroke Width's list, and back to Button Style */
+static int action_ok_overlay_layout_stroke_item(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   if (!input_overlay_layout_stroke_set((unsigned)entry_idx))
+      return -1;
+   menu_displaylist_overlay_style_row = 2;
+   return action_cancel_pop_default(NULL, NULL, 0, 0);
 }
 
 static int action_ok_overlay_layout_drawn(const char *path,
@@ -6671,15 +7232,22 @@ static int action_ok_overlay_custom_remove(const char *path,
    return 0;
 }
 
+/* Asked about first, as Quit is, when confirmations are shown */
 static int action_ok_overlay_layout_profile_delete_item(const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
-   if (!input_overlay_layout_profile_delete(path))
-      return -1;
-   action_ok_overlay_layout_profile_msg(
-         MSG_OVERLAY_LAYOUT_PROFILE_DELETED, path, NULL);
-   menu_state_get_ptr()->flags |= MENU_ST_FLAG_ENTRIES_NEED_REFRESH;
-   return 0;
+   settings_t *settings = config_get_ptr();
+
+   input_overlay_layout_profile_delete_ask(path);
+   if (settings->bools.menu_show_confirm)
+   {
+      struct menu_state *menu_st = menu_state_get_ptr();
+      menu_dialog_confirm_set(menu_st,
+            MSG_OVERLAY_LAYOUT_PROFILE_DELETE_CONFIRM,
+            CMD_EVENT_OVERLAY_GAMEPAD_DELETE);
+      return action_ok_dialog_init(menu_st);
+   }
+   return generic_action_ok_command(CMD_EVENT_OVERLAY_GAMEPAD_DELETE);
 }
 #endif
 
@@ -7143,7 +7711,7 @@ static void action_input_add_entry_to_new_playlist_quickmenu(void *userdata, con
 static int action_ok_add_entry_to_new_playlist(const char *path,
    const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
-   menu_input_ctx_line_t line;
+   menu_input_ctx_line_t line = {0};
    line.label                 = msg_hash_to_str(MENU_ENUM_LABEL_VALUE_CREATE_NEW_PLAYLIST);
    line.label_setting         = NULL;
    line.type                  = 0;
@@ -7294,10 +7862,10 @@ static int action_ok_delete_entry(const char *path,
    char *conf_path           = NULL;
    char *def_conf_path       = NULL;
    char *def_conf_music_path = NULL;
-#if defined(HAVE_FFMPEG) || defined(HAVE_MPV)
+#if defined(HAVE_FFMPEG) || defined(HAVE_MPV) || defined(HAVE_WEBMPLAYER)
    char *def_conf_video_path = NULL;
 #endif
-#ifdef HAVE_IMAGEVIEWER
+#if defined(HAVE_IMAGEVIEWER) || defined(HAVE_MENU)
    char *def_conf_img_path   = NULL;
 #endif
    char *def_conf_fav_path   = NULL;
@@ -7311,10 +7879,10 @@ static int action_ok_delete_entry(const char *path,
    conf_path                 = playlist_get_conf_path(playlist);
    def_conf_path             = playlist_get_conf_path(g_defaults.content_history);
    def_conf_music_path       = playlist_get_conf_path(g_defaults.music_history);
-#if defined(HAVE_FFMPEG) || defined(HAVE_MPV)
+#if defined(HAVE_FFMPEG) || defined(HAVE_MPV) || defined(HAVE_WEBMPLAYER)
    def_conf_video_path       = playlist_get_conf_path(g_defaults.video_history);
 #endif
-#ifdef HAVE_IMAGEVIEWER
+#if defined(HAVE_IMAGEVIEWER) || defined(HAVE_MENU)
    def_conf_img_path         = playlist_get_conf_path(g_defaults.image_history);
 #endif
    def_conf_fav_path         = playlist_get_conf_path(g_defaults.content_favorites);
@@ -7323,11 +7891,11 @@ static int action_ok_delete_entry(const char *path,
       playlist               = g_defaults.content_history;
    else if (string_is_equal(conf_path, def_conf_music_path))
       playlist               = g_defaults.music_history;
-#if defined(HAVE_FFMPEG) || defined(HAVE_MPV)
+#if defined(HAVE_FFMPEG) || defined(HAVE_MPV) || defined(HAVE_WEBMPLAYER)
    else if (string_is_equal(conf_path, def_conf_video_path))
       playlist               = g_defaults.video_history;
 #endif
-#ifdef HAVE_IMAGEVIEWER
+#if defined(HAVE_IMAGEVIEWER) || defined(HAVE_MENU)
    else if (string_is_equal(conf_path, def_conf_img_path))
       playlist               = g_defaults.image_history;
 #endif
@@ -7403,6 +7971,9 @@ STATIC_DEFAULT_ACTION_OK_FUNC(action_ok_record_configfile, ACTION_OK_DL_RECORD_C
 STATIC_DEFAULT_ACTION_OK_FUNC(action_ok_stream_configfile, ACTION_OK_DL_STREAM_CONFIGFILE)
 STATIC_DEFAULT_ACTION_OK_FUNC(action_ok_remap_file, ACTION_OK_DL_REMAP_FILE)
 STATIC_DEFAULT_ACTION_OK_FUNC(action_ok_override_file, ACTION_OK_DL_OVERRIDE_FILE)
+#ifdef HAVE_OVERLAY
+STATIC_DEFAULT_ACTION_OK_FUNC(action_ok_overlay_gamepad_import, ACTION_OK_DL_OVERLAY_GAMEPAD_IMPORT)
+#endif
 #if defined(HAVE_CG) || defined(HAVE_GLSL) || defined(HAVE_SLANG) || defined(HAVE_HLSL)
 STATIC_DEFAULT_ACTION_OK_FUNC(action_ok_shader_preset, ACTION_OK_DL_SHADER_PRESET)
 STATIC_DEFAULT_ACTION_OK_FUNC(action_ok_shader_preset_prepend, ACTION_OK_DL_SHADER_PRESET_PREPEND)
@@ -7435,6 +8006,9 @@ STATIC_DEFAULT_ACTION_OK_FUNC(action_ok_push_accounts_cheevos_list, ACTION_OK_DL
 STATIC_DEFAULT_ACTION_OK_FUNC(action_ok_push_eject_disc, ACTION_OK_DL_EJECT_DISC)
 #endif
 STATIC_DEFAULT_ACTION_OK_FUNC(action_ok_rgui_menu_theme_preset, ACTION_OK_DL_RGUI_MENU_THEME_PRESET)
+#ifdef HAVE_VULKAN_CUSTOM_DRIVER
+STATIC_DEFAULT_ACTION_OK_FUNC(action_ok_vulkan_driver, ACTION_OK_DL_VULKAN_DRIVER)
+#endif
 #ifdef HAVE_NETWORKING
 STATIC_DEFAULT_ACTION_OK_FUNC(action_ok_pl_thumbnails_updater_list, ACTION_OK_DL_PL_THUMBNAILS_UPDATER_LIST)
 #endif
@@ -7872,6 +8446,23 @@ int action_ok_push_manual_content_scan_dir_select(const char *path,
          ACTION_OK_DL_MANUAL_SCAN_DIR_LIST);
 }
 
+/* The browser type lets an Apple file picker opened from the list
+ * set the location */
+static int action_ok_push_manual_content_scan_dir_list(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   filebrowser_set_type(FILEBROWSER_MANUAL_SCAN_DIR);
+   return generic_action_ok_displaylist_push(
+         path, NULL,
+         MENU_ENUM_LABEL_DEFERRED_MANUAL_CONTENT_SCAN_DIR_LIST_STR, type,
+         idx, entry_idx,
+         ACTION_OK_DL_PUSH_DEFAULT);
+}
+
+DEFAULT_ACTION_OK_DL_PUSH(action_ok_manual_content_scan_dir_start, FILEBROWSER_MANUAL_SCAN_DIR, ACTION_OK_DL_MANUAL_SCAN_DIR_LIST, settings->paths.directory_menu_content)
+DEFAULT_ACTION_OK_DL_PUSH(action_ok_manual_content_scan_dir_downloads, FILEBROWSER_MANUAL_SCAN_DIR, ACTION_OK_DL_MANUAL_SCAN_DIR_LIST, settings->paths.directory_core_assets)
+DEFAULT_ACTION_OK_DL_PUSH(action_ok_manual_content_scan_dir_drive, FILEBROWSER_MANUAL_SCAN_DIR, ACTION_OK_DL_MANUAL_SCAN_DIR_LIST, path)
+
 /* TODO/FIXME */
 static int action_ok_push_dropdown_setting_core_options_item_special(
       const char *path,
@@ -7946,7 +8537,12 @@ static int generic_action_ok_dropdown_setting(const char *path, const char *labe
 
    switch (setting->type)
    {
-      /* Integer lists are built from the minimum (0 unless the range
+      case ST_BOOL:
+         /* The row's own switch, so its handlers run */
+         if (*setting->value.target.boolean != (entry_idx != 0))
+            menu_action_handle_setting(setting, 0, MENU_ACTION_RIGHT, false);
+         return action_cancel_pop_default(NULL, NULL, 0, 0);
+      /* Int lists are built from the minimum (0 unless the range
        * enforces one) in whole steps, so entry @idx is that value;
        * the value is taken back the same way, not from offset_by,
        * which only some settings set to their minimum. */
@@ -7966,19 +8562,8 @@ static int generic_action_ok_dropdown_setting(const char *path, const char *labe
          }
          break;
       case ST_UINT:
-         {
-            int32_t i_min  = (setting->flags & SD_FLAG_ENFORCE_MINRANGE)
-               ? (int32_t)setting->min : 0;
-            int32_t i_step = (int32_t)setting->step;
-            int32_t value;
-            if (i_step < 1)
-               i_step = 1;
-            value = i_min + (int32_t)idx * i_step;
-            if (     (setting->flags & SD_FLAG_ENFORCE_MAXRANGE)
-                  && value > (int32_t)setting->max)
-               value = (int32_t)setting->max;
-            setting_uint_set(setting, (unsigned)value);
-         }
+         /* Each entry carries its value: a list may leave values out */
+         setting_uint_set(setting, (unsigned)entry_idx);
          break;
       case ST_FLOAT:
          {
@@ -8005,7 +8590,7 @@ static int generic_action_ok_dropdown_setting(const char *path, const char *labe
       case ST_STRING_OPTIONS:
          if (setting->actions->repr)
          {
-            const char *tok       = setting->values;
+            const char *tok       = setting->aux.values;
             unsigned tok_idx      = 0;
 
             while (tok)
@@ -8161,13 +8746,13 @@ static int action_ok_push_dropdown_item_video_shader_param_generic(const char *p
       return -1;
 
    /* Clamp against the live parameter's stable range, then submit
-    * through the owning-thread setter (see menu_cbs_right.c). */
+    * through the driver-level setter (see menu_cbs_right.c). */
    param_prev           = &shader_info.data->parameters[entry_idx - offset];
    val                  = MIN(MAX(param_prev->minimum, val),
          param_prev->maximum);
    video_shader_driver_set_parameter(shader_info.data,
          (unsigned)(entry_idx - offset), val);
-   param_menu->current  = val;
+   video_shader_param_set(param_menu, val);
 
    shader->flags       |= SHDR_FLAG_MODIFIED;
 
@@ -8679,6 +9264,30 @@ static int action_ok_push_dropdown_item_input_select_physical_keyboard(const cha
 
 #endif
 
+static int action_ok_push_dropdown_item_input_plays_as(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   unsigned row_type = string_to_unsigned(label);
+
+   if (     row_type < MENU_SETTINGS_INPUT_PLAYS_AS_BEGIN
+         || row_type > MENU_SETTINGS_INPUT_PLAYS_AS_END)
+      return -1;
+   menu_input_plays_as_change(row_type - MENU_SETTINGS_INPUT_PLAYS_AS_BEGIN,
+         (unsigned)entry_idx);
+   return action_cancel_pop_default(NULL, NULL, 0, 0);
+}
+
+static int action_ok_push_dropdown_item_input_plays_as_add(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   unsigned p_user = string_to_unsigned(label);
+
+   if (p_user >= MAX_USERS || entry_idx >= MAX_INPUT_DEVICES)
+      return -1;
+   menu_input_plays_as_change((unsigned)entry_idx, p_user + 1);
+   return action_cancel_pop_default(NULL, NULL, 0, 0);
+}
+
 static int action_ok_push_dropdown_item_input_description(const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
@@ -8765,6 +9374,1090 @@ static int action_ok_push_default(const char *path,
          label, type,
          idx, entry_idx,
          ACTION_OK_DL_PUSH_DEFAULT);
+}
+
+/* Simple rows under plain names for lists the classic menu opens
+ * by label: their own label keeps the setting's name off the row */
+static int action_ok_simple_alias(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   size_t i;
+   static const enum msg_hash_enums aliases[][2] = {
+      { MENU_ENUM_LABEL_SIMPLE_DOWNLOADS_MORE,
+         MENU_ENUM_LABEL_ONLINE_UPDATER },
+      { MENU_ENUM_LABEL_SIMPLE_ADD_GAMES,
+         MENU_ENUM_LABEL_ADD_CONTENT_LIST },
+      { MENU_ENUM_LABEL_SIMPLE_BROWSE_FILES,
+         MENU_ENUM_LABEL_LOAD_CONTENT_LIST },
+      { MENU_ENUM_LABEL_SIMPLE_PLAY_ONLINE,
+         MENU_ENUM_LABEL_NETPLAY },
+      { MENU_ENUM_LABEL_SIMPLE_ALL_SETTINGS,
+         MENU_ENUM_LABEL_SETTINGS },
+      { MENU_ENUM_LABEL_SIMPLE_ABOUT,
+         MENU_ENUM_LABEL_INFORMATION_LIST },
+      { MENU_ENUM_LABEL_SIMPLE_GAME_MENU,
+         MENU_ENUM_LABEL_CONTENT_SETTINGS },
+   };
+
+   /* An empty path is the top level of the core options */
+   if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_GAME_OPTIONS_STR))
+      return generic_action_ok_displaylist_push(
+            "", NULL,
+            MENU_ENUM_LABEL_CORE_OPTIONS_STR, type,
+            idx, entry_idx,
+            ACTION_OK_DL_CORE_OPTIONS_LIST);
+
+   for (i = 0; i < ARRAY_SIZE(aliases); i++)
+      if (string_is_equal(label, msg_hash_to_str(aliases[i][0])))
+      {
+         filebrowser_clear_type();
+         return generic_action_ok_displaylist_push(
+               path, NULL,
+               msg_hash_to_str(aliases[i][1]), type,
+               idx, entry_idx,
+               ACTION_OK_DL_PUSH_DEFAULT);
+      }
+   return 0;
+}
+
+#ifdef HAVE_CONFIGFILE
+/* Just for now: closing the game reads retroarch.cfg again, and a remap
+ * file in use is not written with what was changed */
+void menu_cbs_simple_favorite_remove(void)
+{
+   const char *msg;
+   const struct playlist_entry *entry = NULL;
+   playlist_t *pl                     = playlist_get_cached();
+   playlist_t *favs                   = g_defaults.content_favorites;
+   menu_handle_t *menu                = menu_state_get_ptr()->driver_data;
+
+   if (!pl || !favs || !menu)
+      return;
+   playlist_get_index(pl, menu->rpl_entry_selection_ptr, &entry);
+   if (!entry || !entry->path || !*entry->path)
+      return;
+   playlist_delete_by_path(favs, entry->path);
+   playlist_write_file(favs);
+   msg = msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_FAVORITE_REMOVED);
+   runloop_msg_queue_push(msg, strlen(msg), 1, 100, true, NULL,
+         MESSAGE_QUEUE_ICON_DEFAULT, MESSAGE_QUEUE_CATEGORY_INFO);
+}
+
+void menu_cbs_simple_keep_none(void)
+{
+   settings_t *settings = config_get_ptr();
+   unsigned changes     = config_keep_changes();
+   if (changes & CONFIG_KEEP_REMAPS)
+      settings->bools.remap_save_on_exit = false;
+   config_keep_end(changes != 0);
+}
+
+static int action_ok_simple_keep(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_KEEP_NONE_STR))
+      menu_cbs_simple_keep_none();
+   else
+   {
+      const char *msg;
+      bool ok          = true;
+      bool game        = string_is_equal(label,
+            MENU_ENUM_LABEL_SIMPLE_KEEP_GAME_STR);
+      unsigned changes = config_keep_changes();
+      uint32_t flags   = runloop_get_flags();
+
+      if (changes & CONFIG_KEEP_SETTINGS)
+         ok = config_keep_save(game ? OVERRIDE_GAME : OVERRIDE_CORE);
+      if (changes & CONFIG_KEEP_REMAPS)
+      {
+         if (!game)
+            generic_action_ok_remap_file_operation(path, label, type, idx,
+                  entry_idx, ACTION_OK_REMAP_FILE_SAVE_CORE);
+         /* A game's own is read in place of the core's */
+         if (game || (flags & RUNLOOP_FLAG_REMAPS_GAME_ACTIVE))
+            generic_action_ok_remap_file_operation(path, label, type, idx,
+                  entry_idx, ACTION_OK_REMAP_FILE_SAVE_GAME);
+      }
+      config_keep_end((changes & CONFIG_KEEP_SETTINGS) != 0);
+      if (!ok || (changes & CONFIG_KEEP_SETTINGS))
+      {
+         msg = msg_hash_to_str(ok ? MENU_ENUM_LABEL_VALUE_SIMPLE_KEEP_SAVED
+               : MENU_ENUM_LABEL_VALUE_SIMPLE_KEEP_FAILED);
+         runloop_msg_queue_push(msg, strlen(msg), 1, 100, true, NULL,
+               MESSAGE_QUEUE_ICON_DEFAULT, ok
+               ? MESSAGE_QUEUE_CATEGORY_SUCCESS
+               : MESSAGE_QUEUE_CATEGORY_ERROR);
+      }
+   }
+   return action_cancel_pop_default(path, label, type, idx);
+}
+#endif
+
+/* Quick Setup in the Simple layout: one page per step, the step in the
+ * list's path (menu_displaylist_simple_setup() has their rows) */
+#define SIMPLE_SETUP_LAYOUT "1"
+#define SIMPLE_SETUP_FOLDER "2"
+#define SIMPLE_SETUP_CORES  "3"
+#define SIMPLE_SETUP_BIOS   "bios"
+#define SIMPLE_SETUP_DONE   "4"
+#define SIMPLE_SETUP_SYSTEMS 256
+
+/* The suggested core for a system, by its database name, in the order
+ * the Cores page lists them, with a short name where cutting the
+ * maker's off is not enough */
+static const char *const simple_setup_cores[][3] = {
+   { "Nintendo - Super Nintendo Entertainment System", "snes9x",
+      "Super Nintendo" },
+   { "Nintendo - Game Boy", "gambatte",
+      NULL },
+   { "Nintendo - Game Boy Color", "gambatte",
+      NULL },
+   { "Nintendo - Game Boy Advance", "mgba",
+      NULL },
+   { "Nintendo - Nintendo Entertainment System", "nestopia",
+      "NES" },
+   { "Nintendo - Family Computer Disk System", "nestopia",
+      "Famicom Disk System" },
+   { "Nintendo - Nintendo 64", "mupen64plus_next_gles3",
+      NULL },
+   { "Nintendo - Nintendo DS", "melondsds",
+      NULL },
+   { "Nintendo - Nintendo DS (Download Play)", "melondsds",
+      NULL },
+   { "Nintendo - Nintendo DSi", "melondsds",
+      NULL },
+   { "Nintendo - Nintendo DSi Decrypted", "melondsds",
+      NULL },
+   { "Nintendo - Nintendo DSi (Digital)", "melondsds",
+      NULL },
+   { "Nintendo - Nintendo 3DS", "azahar",
+      NULL },
+   { "Nintendo - Satellaview", "snes9x",
+      "Satellaview (Super Nintendo add-on)" },
+   { "Nintendo - Sufami Turbo", "snes9x",
+      "Sufami Turbo (Super Nintendo add-on)" },
+   { "Sega - Master System - Mark III", "genesis_plus_gx",
+      "Sega Master System" },
+   { "Sega - Mega Drive - Genesis", "genesis_plus_gx",
+      "Sega Genesis" },
+   { "Sega - Game Gear", "genesis_plus_gx",
+      "Game Gear" },
+   { "Sega - SG-1000", "genesis_plus_gx",
+      "Sega SG-1000" },
+   { "Sega - Mega-CD - Sega CD", "genesis_plus_gx",
+      "Sega CD" },
+   { "Sega - 32X", "picodrive",
+      "Sega 32X" },
+   { "Sega - PICO", "picodrive",
+      "Sega Pico" },
+   { "Sega - Saturn", "yabasanshiro",
+      "Sega Saturn" },
+   { "Sega - Dreamcast", "flycast",
+      "Dreamcast" },
+   { "Sega - Naomi", "flycast",
+      "Naomi" },
+   { "Sega - Naomi 2", "flycast",
+      "Naomi 2" },
+   { "Atomiswave", "flycast",
+      NULL },
+   { "Sony - PlayStation", "pcsx_rearmed",
+      NULL },
+   { "Sony - PlayStation 2", "armsx2",
+      NULL },
+   { "NEC - PC Engine - TurboGrafx 16", "mednafen_pce_fast",
+      "TurboGrafx-16" },
+   { "NEC - PC Engine CD - TurboGrafx-CD", "mednafen_pce_fast",
+      "TurboGrafx-CD" },
+   { "NEC - PC Engine SuperGrafx", "mednafen_supergrafx",
+      "SuperGrafx" },
+   { "NEC - PC-98", "np2kai",
+      NULL },
+   { "Atari - 2600", "stella",
+      "Atari 2600" },
+   { "Atari - 5200", "a5200",
+      "Atari 5200" },
+   { "Atari - Lynx", "handy",
+      "Atari Lynx" },
+   { "Atari - ST", "hatarib",
+      "Atari ST" },
+   { "Commodore - Amiga", "puae",
+      "Amiga" },
+   { "Commodore - CD32", "puae",
+      "Amiga CD32" },
+   { "Commodore - CDTV", "puae",
+      "Commodore CDTV" },
+   { "Commodore - 64", "vice_x64",
+      "Commodore 64" },
+   { "Microsoft - MSX", "bluemsx",
+      NULL },
+   { "Microsoft - MSX2", "bluemsx",
+      NULL },
+   { "DOS", "dosbox_pure",
+      NULL },
+   { "Amstrad - CPC", "cap32",
+      "Amstrad CPC" },
+   { "Sinclair - ZX Spectrum", "fuse",
+      NULL },
+   { "Coleco - ColecoVision", "gearcoleco",
+      NULL },
+   { "SNK - Neo Geo Pocket", "mednafen_ngp",
+      NULL },
+   { "SNK - Neo Geo Pocket Color", "mednafen_ngp",
+      NULL },
+   { "Bandai - WonderSwan", "mednafen_wswan",
+      NULL },
+   { "Bandai - WonderSwan Color", "mednafen_wswan",
+      NULL },
+   { "Arduboy Inc - Arduboy", "ardens",
+      NULL },
+   { "MAME", "mamearcade",
+      NULL }
+};
+
+/* Systems whose games do not start without a file that no one can hand
+ * out: the file as the page names it, and those that will do, any one of
+ * them, in the system folder. From the cores' documentation. MSX's are
+ * a free download in System Files. */
+static const char *const simple_setup_bios[][3] = {
+   { "Nintendo - Family Computer Disk System", "disksys.rom",
+      "disksys.rom" },
+   { "Nintendo - Nintendo DSi", "dsi_nand.bin + 3",
+      "dsi_nand.bin" },
+   { "Nintendo - Nintendo DSi Decrypted", "dsi_nand.bin + 3",
+      "dsi_nand.bin" },
+   { "Nintendo - Nintendo DSi (Digital)", "dsi_nand.bin + 3",
+      "dsi_nand.bin" },
+   { "Sega - Mega-CD - Sega CD", "bios_CD_U/E/J.bin",
+      "bios_CD_U.bin|bios_CD_E.bin|bios_CD_J.bin" },
+   { "Sega - Saturn", "saturn_bios.bin",
+      "saturn_bios.bin" },
+   { "Sega - Naomi", "dc/naomi.zip",
+      "dc/naomi.zip" },
+   { "Sega - Naomi 2", "dc/naomi2.zip",
+      "dc/naomi2.zip" },
+   { "Atomiswave", "dc/awbios.zip",
+      "dc/awbios.zip" },
+   { "Sony - PlayStation 2", "pcsx2/bios folder",
+      "pcsx2/bios" },
+   { "NEC - PC Engine CD - TurboGrafx-CD", "syscard3.pce",
+      "syscard3.pce|syscard2.pce|syscard1.pce" },
+   { "Commodore - CD32", "kick40060.CD32",
+      "kick40060.CD32|amiga-os-310-cd32.rom" },
+   { "Commodore - CDTV", "kick34005.CDTV",
+      "kick34005.CDTV|amiga-os-130-cdtv-ext.rom" },
+   { "Coleco - ColecoVision", "colecovision.rom",
+      "colecovision.rom|coleco.rom|os7.u2" }
+};
+
+static menu_simple_setup_t simple_setup;
+/* A scan begun by Quick Setup is running */
+static bool simple_setup_scanning;
+/* A scan has ended: its lists may be without a core */
+static bool simple_cores_due;
+
+void menu_cbs_simple_cores_due(void)
+{
+   simple_cores_due = true;
+}
+
+bool menu_cbs_simple_setup_core(unsigned i, const char **db,
+      const char **core)
+{
+   if (i >= ARRAY_SIZE(simple_setup_cores))
+      return false;
+   *db   = simple_setup_cores[i][0];
+   *core = simple_setup_cores[i][1];
+   return true;
+}
+
+/* A system's plain name from its database's: "Nintendo - Game Boy" is
+ * "Game Boy", but "Atari - 7800" is "Atari 7800" */
+size_t menu_cbs_simple_system_name(const char *db, char *s, size_t len)
+{
+   size_t i;
+   const char *cut;
+   static const char *const makers[] = {
+      "Apple - ", "Atari - ", "Commodore - ", "Enterprise - ",
+      "FBNeo - ", "Sega - ", "Sharp - ", "Thomson - "
+   };
+
+   for (i = 0; i < ARRAY_SIZE(simple_setup_cores); i++)
+      if (     simple_setup_cores[i][2]
+            && string_is_equal(simple_setup_cores[i][0], db))
+         return strlcpy(s, simple_setup_cores[i][2], len);
+   if (!(cut = strstr(db, " - ")))
+      return strlcpy(s, db, len);
+   for (i = 0; i < ARRAY_SIZE(makers); i++)
+      if (string_starts_with(db, makers[i]))
+      {
+         strlcpy(s, db, MIN((size_t)(cut - db) + 1, len));
+         strlcat(s, cut + 2, len);
+         return strlen(s);
+      }
+   return strlcpy(s, cut + 3, len);
+}
+
+static void simple_setup_push(const char *step)
+{
+   generic_action_ok_displaylist_push(step, NULL,
+         MENU_ENUM_LABEL_DEFERRED_SIMPLE_SETUP_LIST_STR,
+         MENU_SETTING_ACTION, 0, 0, ACTION_OK_DL_SIMPLE_SETUP_LIST);
+   /* The first page starts on the mode in use */
+   menu_state_get_ptr()->selection_ptr =
+         string_is_equal(step, SIMPLE_SETUP_LAYOUT)
+      && config_get_ptr()->bools.menu_simple_gamepad_mode ? 1 : 0;
+}
+
+/* The core list, for the Cores page to name what is installed */
+static void simple_setup_list_cores(void)
+{
+#ifdef HAVE_NETWORKING
+   core_updater_list_t *core_list = core_updater_list_get_cached();
+   if (!core_list)
+   {
+      core_updater_list_init_cached();
+      core_list = core_updater_list_get_cached();
+   }
+   if (core_list && core_updater_list_size(core_list) == 0)
+   {
+      menu_state_get_ptr()->flags |= MENU_ST_FLAG_ENTRIES_NONBLOCKING_REFRESH;
+      generic_action_ok_command(CMD_EVENT_NETWORK_INIT);
+      task_push_get_core_updater_list(core_list, true, true);
+   }
+#endif
+}
+
+#ifdef HAVE_LIBRETRODB
+static void simple_setup_scanned(retro_task_t *task,
+      void *task_data, void *user_data, const char *err)
+{
+   struct menu_state *menu_st = menu_state_get_ptr();
+   simple_setup_scanning      = false;
+   /* As after any scan: the new lists in the menu's tabs */
+   if (menu_st->driver_ctx->environ_cb)
+      menu_st->driver_ctx->environ_cb(MENU_ENVIRON_RESET_HORIZONTAL_LIST,
+            NULL, menu_st->userdata);
+   menu_st->flags            |= MENU_ST_FLAG_ENTRIES_NEED_REFRESH;
+}
+
+/* The games come first here, and the cores for them after, while a scan
+ * looks only at the files the installed cores open: this one is given the
+ * file types of every core there is, from their info files */
+static bool simple_setup_scan_push(const char *dir)
+{
+   size_t i;
+   bool ret;
+   struct string_list *exts  = string_list_new();
+   struct string_list *infos = dir_list_new(
+         config_get_ptr()->paths.path_libretro_info, "info",
+         false, false, false, false);
+   char *all                 = NULL;
+
+   for (i = 0; exts && infos && i < infos->size; i++)
+   {
+      char *types         = NULL;
+      config_file_t *conf = config_file_new_from_path_to_string(
+            infos->elems[i].data);
+      if (!conf)
+         continue;
+      if (config_get_string(conf, "supported_extensions", &types) && types)
+      {
+         size_t j;
+         struct string_list *list = string_split(types, "|");
+         for (j = 0; list && j < list->size; j++)
+         {
+            union string_list_elem_attr attr;
+            attr.i = 0;
+            if (     *list->elems[j].data
+                  && !string_list_find_elem(exts, list->elems[j].data))
+               string_list_append(exts, list->elems[j].data, attr);
+         }
+         if (list)
+            string_list_free(list);
+      }
+      free(types);
+      config_file_free(conf);
+   }
+
+   if (exts && exts->size)
+   {
+      size_t len = 1;
+      for (i = 0; i < exts->size; i++)
+         len += strlen(exts->elems[i].data) + 1;
+      if ((all = (char*)malloc(len)))
+         string_list_join_concat(all, len, exts, "|");
+   }
+   ret = all
+      ? task_push_dbscan_exts(dir, all, simple_setup_scanned, NULL)
+      : task_push_dbscan_known(dir, true, simple_setup_scanned, NULL);
+   free(all);
+   if (infos)
+      dir_list_free(infos);
+   if (exts)
+      string_list_free(exts);
+   return ret;
+}
+#endif
+
+#if defined(HAVE_LIBRETRODB) && defined(HAVE_NETWORKING) && defined(HAVE_COMPRESSION)
+/* The folder to scan once the databases are there, or "" */
+static char simple_setup_dir[PATH_MAX_LENGTH];
+
+static void simple_setup_db_done(void)
+{
+   char dir[PATH_MAX_LENGTH];
+   simple_setup_db_busy = false;
+   if (!*simple_setup_dir)
+      return;
+   strlcpy(dir, simple_setup_dir, sizeof(dir));
+   simple_setup_dir[0]   = '\0';
+   simple_setup_scanning = simple_setup_scan_push(dir);
+   menu_state_get_ptr()->flags |= MENU_ST_FLAG_ENTRIES_NEED_REFRESH;
+}
+
+/* A scan knows games by the databases, which a new install is without:
+ * these are fetched first */
+static bool simple_setup_db_wait(const char *dir)
+{
+   if (!simple_setup_db_busy)
+   {
+      struct string_list *rdbs = dir_list_new(
+            config_get_ptr()->paths.path_content_database, "rdb",
+            false, false, false, false);
+      bool have                = rdbs && rdbs->size;
+      if (rdbs)
+         dir_list_free(rdbs);
+      if (have)
+         return false;
+   }
+   strlcpy(simple_setup_dir, dir, sizeof(simple_setup_dir));
+   if (!simple_setup_db_busy)
+   {
+      generic_action_ok_command(CMD_EVENT_NETWORK_INIT);
+      action_ok_download_bundle(MENU_ENUM_LABEL_CB_UPDATE_DATABASES);
+   }
+   return true;
+}
+#endif
+
+/* Scans @dir, and goes on to the Cores page */
+static void simple_setup_scan_folder(const char *dir)
+{
+#ifdef HAVE_LIBRETRODB
+#if defined(HAVE_NETWORKING) && defined(HAVE_COMPRESSION)
+   if (simple_setup_db_wait(dir))
+      simple_setup_scanning = true;
+   else
+#endif
+   if (simple_setup_scan_push(dir))
+      simple_setup_scanning = true;
+#endif
+   simple_setup_list_cores();
+   simple_setup_push(SIMPLE_SETUP_CORES);
+}
+
+void menu_cbs_simple_setup_open(void)
+{
+   simple_setup_push(SIMPLE_SETUP_LAYOUT);
+}
+
+/* The installed core for the system @db: the suggested one, or the only
+ * one there is. NULL without, or with a choice to make. */
+static core_info_t *simple_core_for(core_info_list_t *cores, const char *db)
+{
+   size_t i, j;
+   const char *want  = NULL;
+   core_info_t *only = NULL;
+   unsigned found    = 0;
+
+   for (i = 0; i < ARRAY_SIZE(simple_setup_cores); i++)
+      if (string_is_equal(simple_setup_cores[i][0], db))
+         want = simple_setup_cores[i][1];
+   for (i = 0; i < cores->count; i++)
+   {
+      core_info_t *info = core_info_get(cores, i);
+      if (!info || !info->path || !info->display_name)
+         continue;
+      if (want)
+      {
+         size_t len       = strlen(want);
+         const char *file = path_basename(info->path);
+         if (     !strncmp(file, want, len)
+               && string_starts_with(file + len, "_libretro"))
+            return info;
+      }
+      for (j = 0; info->databases_list && j < info->databases_list->size; j++)
+         if (string_is_equal(info->databases_list->elems[j].data, db))
+         {
+            only = info;
+            found++;
+            break;
+         }
+   }
+   return found == 1 ? only : NULL;
+}
+
+/* Gives each system's list that has never had a core its own, so that its
+ * games start without asking. One set by hand is kept, and so is one set
+ * back to none, which is DETECT and not empty. */
+static void simple_cores_assign(core_info_list_t *cores)
+{
+   size_t i;
+   settings_t *settings     = config_get_ptr();
+   struct string_list *lpls = dir_list_new(
+         settings->paths.directory_playlist, "lpl",
+         false, false, false, false);
+
+   for (i = 0; lpls && i < lpls->size; i++)
+   {
+      char db[NAME_MAX_LENGTH];
+      playlist_config_t cfg;
+      const char *now;
+      const char *open_path;
+      core_info_t *info;
+      const char *path = lpls->elems[i].data;
+      playlist_t *open = playlist_get_cached();
+      playlist_t *pl   = NULL;
+
+      strlcpy(db, path_basename(path), sizeof(db));
+      path_remove_extension(db);
+      if (!(info = simple_core_for(cores, db)))
+         continue;
+
+      /* The list on screen is written back from memory */
+      open_path = open ? playlist_get_conf_path(open) : NULL;
+      if (open_path && string_is_equal(open_path, path))
+         pl = open;
+      else
+      {
+         memset(&cfg, 0, sizeof(cfg));
+         cfg.capacity            = COLLECTION_SIZE;
+         cfg.old_format          = settings->bools.playlist_use_old_format;
+         cfg.compress            = settings->bools.playlist_compression;
+         cfg.fuzzy_archive_match = settings->bools.playlist_fuzzy_archive_match;
+         playlist_config_set_path(&cfg, path);
+         playlist_config_set_base_content_directory(&cfg,
+               settings->bools.playlist_portable_paths
+               ? settings->paths.directory_menu_content : NULL);
+         pl = playlist_init(&cfg);
+      }
+      if (!pl)
+         continue;
+      now = playlist_get_default_core_path(pl);
+      if (playlist_size(pl) && (!now || !*now))
+      {
+         playlist_set_default_core_path(pl, info->path);
+         playlist_set_default_core_name(pl, info->display_name);
+         playlist_write_file(pl);
+      }
+      if (pl != open)
+         playlist_free(pl);
+   }
+   if (lpls)
+      dir_list_free(lpls);
+}
+
+/* After a scan, and when the installed cores change */
+static void simple_cores_poll(void)
+{
+   static core_info_list_t *last = NULL;
+   static size_t last_count      = 0;
+   core_info_list_t *cores       = NULL;
+
+   if (     simple_setup_scanning || !menu_driver_layout_simple()
+         || !core_info_get_list(&cores) || !cores || !cores->count)
+      return;
+   if (!simple_cores_due && cores == last && cores->count == last_count)
+      return;
+   simple_cores_due = false;
+   last             = cores;
+   last_count       = cores->count;
+   simple_cores_assign(cores);
+}
+
+/* The folder chosen in Android's picker, on the main thread */
+void menu_cbs_simple_setup_poll(void)
+{
+   simple_cores_poll();
+#if defined(ANDROID) && defined(HAVE_SAF)
+   char dir[PATH_MAX_LENGTH];
+   if (android_saf_setup_take(dir, sizeof(dir)))
+      simple_setup_scan_folder(dir);
+#endif
+}
+
+void menu_cbs_simple_setup_seen(void)
+{
+   settings_t *settings = config_get_ptr();
+   configuration_set_bool(settings,
+         settings->bools.menu_simple_setup_done, true);
+#ifdef HAVE_CONFIGFILE
+   if (     settings->bools.config_save_on_exit
+         && !(runloop_get_flags() & RUNLOOP_FLAG_CORE_RUNNING))
+      command_event(CMD_EVENT_MENU_SAVE_CURRENT_CONFIG, NULL);
+#endif
+}
+
+/* Done or cancelled */
+static void simple_setup_finish(void)
+{
+   menu_cbs_simple_setup_seen();
+   menu_entries_flush_stack(MENU_ENUM_LABEL_MAIN_MENU_STR, 0);
+}
+
+/* A system the scan found */
+typedef struct
+{
+   char db[128];
+   char core[64];             /* the suggested core's short name */
+   const char *file;          /* and its file in the core list */
+   unsigned cores;            /* in the core list for it */
+   unsigned suggested;        /* its place in simple_setup_cores */
+   bool have;                 /* the suggested core is installed */
+} simple_setup_system_t;
+
+static bool simple_setup_in(const char *list, const char *name)
+{
+   size_t n = strlen(name);
+   while (list && *list)
+   {
+      size_t len = strcspn(list, "|");
+      if (len == n && !strncmp(list, name, n))
+         return true;
+      list += len;
+      if (*list)
+         list++;
+   }
+   return false;
+}
+
+/* The suggested core for @sys: the one approved for it, or the only one
+ * there is */
+static void simple_setup_core_find(simple_setup_system_t *sys)
+{
+#ifdef HAVE_NETWORKING
+   size_t i;
+   const core_updater_list_entry_t *best = NULL;
+   const core_updater_list_entry_t *only = NULL;
+   const char *want                      =
+        sys->suggested < ARRAY_SIZE(simple_setup_cores)
+      ? simple_setup_cores[sys->suggested][1] : "";
+   size_t len                            = strlen(want);
+   core_updater_list_t *core_list        = core_updater_list_get_cached();
+
+   for (i = 0; core_list && i < core_updater_list_size(core_list); i++)
+   {
+      const core_updater_list_entry_t *entry = NULL;
+      if (     !core_updater_list_get_index(core_list, i, &entry)
+            || !entry->remote_filename)
+         continue;
+      if (     len && !strncmp(entry->remote_filename, want, len)
+            && string_starts_with(entry->remote_filename + len,
+               "_libretro"))
+         best = entry;
+      if (simple_setup_in(entry->systems, sys->db))
+      {
+         only = entry;
+         sys->cores++;
+      }
+   }
+   if (!best && sys->cores == 1)
+      best = only;
+   if (!best)
+      return;
+   sys->file = best->remote_filename;
+   sys->have = path_is_valid(best->local_core_path);
+   if (best->core_name)
+      strlcpy(sys->core, best->core_name, sizeof(sys->core));
+   else
+   {
+      char *cut;
+      strlcpy(sys->core, best->remote_filename, sizeof(sys->core));
+      if ((cut = strstr(sys->core, "_libretro")))
+         *cut = '\0';
+   }
+#endif
+}
+
+/* The systems with a list of games: those with an approved core in its
+ * order, then the rest A to Z. A list of one's own making, of no system
+ * there is a core for, is not one. NULL without any; to be freed. */
+static simple_setup_system_t *simple_setup_find(unsigned *count)
+{
+   size_t i, j;
+   unsigned at                = 0;
+   settings_t *settings       = config_get_ptr();
+   simple_setup_system_t *sys = NULL;
+   struct string_list *lpls   = dir_list_new(
+         settings->paths.directory_playlist, "lpl",
+         false, false, false, false);
+
+   *count = 0;
+   if (!lpls)
+      return NULL;
+   dir_list_sort(lpls, true);
+   if (!(sys = (simple_setup_system_t*)calloc(SIMPLE_SETUP_SYSTEMS,
+               sizeof(*sys))))
+   {
+      dir_list_free(lpls);
+      return NULL;
+   }
+   for (j = 0; j <= ARRAY_SIZE(simple_setup_cores); j++)
+      for (i = 0; i < lpls->size && at < SIMPLE_SETUP_SYSTEMS; i++)
+      {
+         size_t k;
+         simple_setup_system_t *now = &sys[at];
+         memset(now, 0, sizeof(*now));
+         strlcpy(now->db, path_basename(lpls->elems[i].data),
+               sizeof(now->db));
+         path_remove_extension(now->db);
+         if (j < ARRAY_SIZE(simple_setup_cores))
+         {
+            if (!string_is_equal(now->db, simple_setup_cores[j][0]))
+               continue;
+         }
+         else
+         {
+            for (k = 0; k < ARRAY_SIZE(simple_setup_cores); k++)
+               if (string_is_equal(now->db, simple_setup_cores[k][0]))
+                  break;
+            if (k < ARRAY_SIZE(simple_setup_cores))
+               continue;
+         }
+         now->suggested = (unsigned)j;
+         simple_setup_core_find(now);
+         if (j == ARRAY_SIZE(simple_setup_cores) && !now->cores)
+            continue;
+         at++;
+      }
+   dir_list_free(lpls);
+   *count = at;
+   if (!at)
+   {
+      free(sys);
+      return NULL;
+   }
+   return sys;
+}
+
+/* Whether system @i needs its suggested core, not needed by one before */
+static bool simple_setup_wants(const simple_setup_system_t *sys, unsigned i)
+{
+   unsigned j;
+   if (!sys[i].file || sys[i].have)
+      return false;
+   for (j = 0; j < i; j++)
+      if (sys[j].file && string_is_equal(sys[j].file, sys[i].file))
+         return false;
+   return true;
+}
+
+/* The file @db's games need, if it is not there; or NULL */
+static const char *simple_setup_bios_missing(const char *db)
+{
+   size_t i;
+   const char *dir = config_get_ptr()->paths.directory_system;
+   for (i = 0; i < ARRAY_SIZE(simple_setup_bios); i++)
+   {
+      const char *p = simple_setup_bios[i][2];
+      if (!string_is_equal(simple_setup_bios[i][0], db))
+         continue;
+      while (*p)
+      {
+         char name[64];
+         char path[PATH_MAX_LENGTH];
+         size_t n = strcspn(p, "|");
+         strlcpy(name, p, MIN(n + 1, sizeof(name)));
+         fill_pathname_join_special(path, dir, name, sizeof(path));
+         if (path_is_valid(path))
+            return NULL;
+         p += n;
+         if (*p)
+            p++;
+      }
+      return simple_setup_bios[i][1];
+   }
+   return NULL;
+}
+
+static unsigned simple_setup_games(const char *db)
+{
+   playlist_config_t cfg;
+   playlist_t *pl;
+   char path[PATH_MAX_LENGTH];
+   unsigned games       = 0;
+   settings_t *settings = config_get_ptr();
+
+   fill_pathname_join_special(path, settings->paths.directory_playlist,
+         db, sizeof(path));
+   strlcat(path, ".lpl", sizeof(path));
+   memset(&cfg, 0, sizeof(cfg));
+   cfg.capacity            = COLLECTION_SIZE;
+   cfg.old_format          = settings->bools.playlist_use_old_format;
+   cfg.compress            = settings->bools.playlist_compression;
+   cfg.fuzzy_archive_match = settings->bools.playlist_fuzzy_archive_match;
+   playlist_config_set_path(&cfg, path);
+   if ((pl = playlist_init(&cfg)))
+   {
+      games = (unsigned)playlist_size(pl);
+      playlist_free(pl);
+   }
+   return games;
+}
+
+static void simple_setup_line(const char *db, const char *note)
+{
+   if (simple_setup.lines >= MENU_SIMPLE_SETUP_LINES)
+      return;
+   menu_cbs_simple_system_name(db,
+         simple_setup.line[simple_setup.lines][0],
+         sizeof(simple_setup.line[0][0]));
+   strlcpy(simple_setup.line[simple_setup.lines][1], note,
+         sizeof(simple_setup.line[0][1]));
+   simple_setup.lines++;
+}
+
+#define SETUP_STR(e) msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_##e)
+
+/* Step 3's: the systems found, less those with their core */
+static void simple_setup_page_cores(const simple_setup_system_t *sys,
+      unsigned count)
+{
+   unsigned i;
+   menu_simple_setup_t *page = &simple_setup;
+#ifdef HAVE_NETWORKING
+   core_updater_list_t *core_list = core_updater_list_get_cached();
+   if (!core_list || !core_updater_list_size(core_list))
+   {
+      strlcpy(page->copy, SETUP_STR(LISTING), sizeof(page->copy));
+      return;
+   }
+#endif
+   for (i = 0; i < count; i++)
+   {
+      char note[64];
+      if (sys[i].have)
+         continue;
+      if (simple_setup_wants(sys, i))
+         page->cores++;
+      strlcpy(note, sys[i].core, sizeof(note));
+      /* Several to choose from, none of them suggested */
+      if (!sys[i].file && sys[i].cores)
+         snprintf(note, sizeof(note), "%u cores", sys[i].cores);
+      simple_setup_line(sys[i].db, note);
+   }
+   if (count == 1)
+      strlcpy(page->copy, page->lines ? SETUP_STR(COPY_CORES_ONE)
+            : SETUP_STR(COPY_HAVE_ONE), sizeof(page->copy));
+   else
+      snprintf(page->copy, sizeof(page->copy), page->lines
+            ? SETUP_STR(COPY_CORES) : SETUP_STR(COPY_HAVE), count);
+}
+
+const menu_simple_setup_t *menu_cbs_simple_setup_page(const char *step)
+{
+   unsigned i;
+   unsigned count             = 0;
+   menu_simple_setup_t *page  = &simple_setup;
+   simple_setup_system_t *sys = NULL;
+
+   memset(page, 0, sizeof(*page));
+   if (string_is_equal(step, SIMPLE_SETUP_FOLDER))
+   {
+      page->step = 2;
+      strlcpy(page->title, SETUP_STR(ASK_FOLDER), sizeof(page->title));
+      strlcpy(page->copy, SETUP_STR(COPY_FOLDER), sizeof(page->copy));
+      return page;
+   }
+   if (     !string_is_equal(step, SIMPLE_SETUP_CORES)
+         && !string_is_equal(step, SIMPLE_SETUP_BIOS)
+         && !string_is_equal(step, SIMPLE_SETUP_DONE))
+   {
+      page->step  = 1;
+      page->cards = true;
+      strlcpy(page->title, SETUP_STR(ASK_LAYOUT), sizeof(page->title));
+      strlcpy(page->copy, SETUP_STR(COPY_LAYOUT), sizeof(page->copy));
+      return page;
+   }
+
+   sys = simple_setup_find(&count);
+   if (string_is_equal(step, SIMPLE_SETUP_BIOS))
+   {
+      page->step = 3;
+      for (i = 0; i < count; i++)
+      {
+         const char *file = simple_setup_bios_missing(sys[i].db);
+         if (file)
+            simple_setup_line(sys[i].db, file);
+      }
+      if (page->lines == 1)
+      {
+         strlcpy(page->title, SETUP_STR(ASK_BIOS_ONE), sizeof(page->title));
+         strlcpy(page->copy, SETUP_STR(COPY_BIOS_ONE), sizeof(page->copy));
+      }
+      else
+      {
+         snprintf(page->title, sizeof(page->title), SETUP_STR(ASK_BIOS),
+               page->lines);
+         strlcpy(page->copy, SETUP_STR(COPY_BIOS), sizeof(page->copy));
+      }
+      if (page->lines < count)
+      {
+         strlcat(page->copy, " ", sizeof(page->copy));
+         strlcat(page->copy, page->lines == 1 ? SETUP_STR(COPY_REST_ONE)
+               : SETUP_STR(COPY_REST), sizeof(page->copy));
+      }
+   }
+   else
+   {
+      bool done  = string_is_equal(step, SIMPLE_SETUP_DONE);
+      page->step = done ? 4 : 3;
+      strlcpy(page->title, done ? SETUP_STR(ASK_DONE)
+            : SETUP_STR(ASK_CORES), sizeof(page->title));
+      if (simple_setup_scanning)
+         strlcpy(page->copy, SETUP_STR(WAIT), sizeof(page->copy));
+      else if (!count)
+      {
+         if (!done)
+            strlcpy(page->copy, SETUP_STR(NONE), sizeof(page->copy));
+      }
+      else if (!done)
+         simple_setup_page_cores(sys, count);
+      else
+      {
+         unsigned games = 0;
+         for (i = 0; i < count; i++)
+            games += simple_setup_games(sys[i].db);
+         if (games == 1)
+            strlcpy(page->copy, SETUP_STR(COPY_DONE_ONE),
+                  sizeof(page->copy));
+         else if (games && count == 1)
+            snprintf(page->copy, sizeof(page->copy),
+                  SETUP_STR(COPY_DONE_SYSTEM), games);
+         else if (games)
+            snprintf(page->copy, sizeof(page->copy),
+                  SETUP_STR(COPY_DONE), games, count);
+      }
+   }
+   free(sys);
+   return page;
+}
+#undef SETUP_STR
+
+const menu_simple_setup_t *menu_cbs_simple_setup_get(void)
+{
+   return &simple_setup;
+}
+
+/* On from the Cores page: with @download the cores are fetched, in the
+ * background, and with a file missing its page is next */
+static void simple_setup_cores_next(bool download)
+{
+   unsigned i;
+   unsigned count             = 0;
+   bool bios                  = false;
+   simple_setup_system_t *sys = simple_setup_find(&count);
+
+#ifdef HAVE_NETWORKING
+   if (download)
+      generic_action_ok_command(CMD_EVENT_NETWORK_INIT);
+#endif
+   for (i = 0; i < count; i++)
+   {
+#ifdef HAVE_NETWORKING
+      if (download && simple_setup_wants(sys, i))
+         action_ok_core_updater_download(sys[i].file, NULL, 0, 0, 0);
+#endif
+      if (!simple_setup_scanning && simple_setup_bios_missing(sys[i].db))
+         bios = true;
+   }
+   free(sys);
+   simple_setup_push(bios ? SIMPLE_SETUP_BIOS : SIMPLE_SETUP_DONE);
+}
+
+#ifdef HAVE_NETWORKING
+/* A system on the Cores page: its cores, from the list already here */
+static int action_ok_simple_core_system(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   int ret = generic_action_ok_displaylist_push(path, NULL,
+         label, type, idx, entry_idx, ACTION_OK_DL_CORE_UPDATER_LIST);
+   menu_state_get_ptr()->selection_ptr = 0;
+   return ret;
+}
+#endif
+
+static int action_ok_simple_setup(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   settings_t *settings = config_get_ptr();
+
+   if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_STR))
+      menu_cbs_simple_setup_open();
+   else if (   string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_TOUCH_STR)
+            || string_is_equal(label,
+               MENU_ENUM_LABEL_SIMPLE_SETUP_CONTROLLER_STR))
+   {
+      configuration_set_bool(settings,
+            settings->bools.menu_simple_gamepad_mode,
+            string_is_equal(label,
+               MENU_ENUM_LABEL_SIMPLE_SETUP_CONTROLLER_STR));
+      simple_setup_push(SIMPLE_SETUP_FOLDER);
+   }
+   else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_FOLDER_STR))
+   {
+#if defined(ANDROID) && defined(HAVE_SAF)
+      android_saf_setup_ask();
+#else
+      /* RetroArch's own folder browser; Scan This Directory comes back
+       * to simple_setup_scan_folder() */
+      return action_ok_scan_directory_list(path,
+            MENU_ENUM_LABEL_SCAN_DIRECTORY_STR, type, idx, entry_idx);
+#endif
+   }
+   else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_CORES_STR))
+      simple_setup_cores_next(true);
+   else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_LATER_STR))
+      simple_setup_cores_next(false);
+   else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_BACK_STR))
+      return action_cancel_pop_default(NULL, NULL, 0, 0);
+   else if (   string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_SKIP_STR)
+            || string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_DONE_STR))
+      simple_setup_finish();
+   else
+      simple_setup_push(SIMPLE_SETUP_DONE);
+   return 0;
+}
+
+/* Opens a More row in place in the simple driver, which can draw it; the
+ * classic list in the others */
+static int action_ok_simple_more(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   if (string_is_equal(menu_driver_ident(), "simple"))
+   {
+      size_t i;
+      static const enum msg_hash_enums rows[] = {
+         MENU_ENUM_LABEL_SIMPLE_DOWNLOADS_MORE,
+         MENU_ENUM_LABEL_SIMPLE_SCREEN_MORE,
+         MENU_ENUM_LABEL_SIMPLE_SOUND_MORE,
+         MENU_ENUM_LABEL_SIMPLE_ACCOUNTS_MORE,
+         MENU_ENUM_LABEL_SIMPLE_GAMES_MORE,
+         MENU_ENUM_LABEL_SIMPLE_PLAYING_MORE
+      };
+      for (i = 0; i < ARRAY_SIZE(rows); i++)
+         if (     menu_displaylist_simple_opens(rows[i])
+               && string_is_equal(label, msg_hash_to_str(rows[i])))
+         {
+            menu_displaylist_simple_toggle(rows[i]);
+            menu_state_get_ptr()->flags |= MENU_ST_FLAG_PREVENT_POPULATE
+                                         | MENU_ST_FLAG_ENTRIES_NEED_REFRESH;
+            return 0;
+         }
+   }
+   if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_DOWNLOADS_MORE_STR))
+      return action_ok_simple_alias(path, label, type, idx, entry_idx);
+   return action_ok_dl_from_map(path, label, type, idx, entry_idx);
 }
 
 static int action_ok_start_core(const char *path,
@@ -8860,7 +10553,8 @@ static int action_ok_state_slot_run(const char *path,
    menu_entries_pop_stack(&new_selection_ptr, 0, 0);
    menu_st->selection_ptr     = 0;
 
-   menu_st->driver_data->state_slot_run = idx - 1;
+   menu_st->driver_data->state_slot_run         = idx - 1;
+   menu_st->driver_data->state_slot_run_pending = true;
 
    menu_st->flags |=  MENU_ST_FLAG_ENTRIES_NEED_REFRESH;
    menu_st->flags &= ~MENU_ST_FLAG_PREVENT_POPULATE;
@@ -9155,6 +10849,29 @@ static int action_ok_input_description_dropdown_box_list(const char *path,
       ACTION_OK_DL_DROPDOWN_BOX_LIST_INPUT_DESCRIPTION);
 }
 
+static int action_ok_input_plays_as_dropdown_box_list(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   return generic_action_ok_displaylist_push(
+      path, NULL,
+      label, type,
+      idx, entry_idx,
+      ACTION_OK_DL_DROPDOWN_BOX_LIST_INPUT_PLAYS_AS);
+}
+
+static int action_ok_input_plays_as_add_dropdown_box_list(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   char user_str[12];
+   /* the list reads the player's user from its path */
+   snprintf(user_str, sizeof(user_str), "%u", (unsigned)entry_idx);
+   return generic_action_ok_displaylist_push(
+      user_str, NULL,
+      label, type,
+      idx, entry_idx,
+      ACTION_OK_DL_DROPDOWN_BOX_LIST_INPUT_PLAYS_AS_ADD);
+}
+
 static int action_ok_input_description_kbd_dropdown_box_list(
       const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
@@ -9258,6 +10975,8 @@ static int action_ok_manual_content_scan_start(const char *path,
 {
    playlist_config_t playlist_config;
    settings_t *settings                = config_get_ptr();
+   if (task_dbscan_chain_refuse())
+      return 0;
    /* Note: playlist_config.path will set by the
     * task itself */
    playlist_config.capacity            = COLLECTION_SIZE;
@@ -9268,7 +10987,7 @@ static int action_ok_manual_content_scan_start(const char *path,
          settings->bools.playlist_portable_paths ?
                settings->paths.directory_menu_content : NULL);
 
-   task_push_manual_content_scan(true, NULL);
+   task_push_manual_content_scan(true, NULL, NULL);
    return 0;
 }
 
@@ -9644,6 +11363,22 @@ static int action_ok_delete_playlist(const char *path,
 }
 
 #ifdef HAVE_NETWORKING
+static int action_ok_simple_box_art_all(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   playlist_config_t playlist_config;
+   settings_t *settings                = config_get_ptr();
+
+   memset(&playlist_config, 0, sizeof(playlist_config));
+   playlist_config.capacity            = COLLECTION_SIZE;
+   playlist_config.old_format          = settings->bools.playlist_use_old_format;
+   playlist_config.compress            = settings->bools.playlist_compression;
+   playlist_config.fuzzy_archive_match = settings->bools.playlist_fuzzy_archive_match;
+   task_push_pl_thumbnail_download_all(settings->paths.directory_playlist,
+         &playlist_config, settings->paths.directory_thumbnails);
+   return 0;
+}
+
 static int action_ok_pl_content_thumbnails(const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
@@ -9734,6 +11469,8 @@ static int action_ok_playlist_refresh(const char *path,
    playlist_config = playlist_get_config(playlist);
    if (!playlist_config || !*playlist_config->path)
       return -1;
+   if (task_dbscan_chain_refuse())
+      return 0;
    stat = manual_content_scan_set_menu_from_playlist(playlist,
          settings->paths.path_content_database,
          settings->bools.show_hidden_files);
@@ -9818,7 +11555,35 @@ static int action_ok_playlist_refresh(const char *path,
             settings->bools.playlist_portable_paths ?
             settings->paths.directory_menu_content : NULL);
 
-      task_push_manual_content_scan(false, NULL);
+      task_push_manual_content_scan(false, NULL, NULL);
+   }
+   return 0;
+}
+
+static void action_ok_playlist_refresh_all_cb(
+      const task_dbscan_chain_result_t *res, void *user_data)
+{
+   char msg[128];
+   int  n = snprintf(msg, sizeof(msg),
+         msg_hash_to_str(MSG_PLAYLIST_MANAGER_REFRESH_ALL_DONE),
+         res->ran, res->skipped, res->failed);
+   /* the length written, not the one a translation asked for */
+   size_t _len = n < 0 ? 0 : (size_t)n >= sizeof(msg) ? sizeof(msg) - 1 : (size_t)n;
+   runloop_msg_queue_push(msg, _len, 1, 180, true, NULL,
+         MESSAGE_QUEUE_ICON_DEFAULT, MESSAGE_QUEUE_CATEGORY_INFO);
+}
+
+static int action_ok_playlist_refresh_all(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx)
+{
+   task_dbscan_item_t *item = NULL;
+   if (task_dbscan_chain_refuse_start())
+      return 0;
+   if ((item = (task_dbscan_item_t*)calloc(1, sizeof(*item))))
+   {
+      item->kind = TASK_DBSCAN_ITEM_REFRESH_ALL;
+      task_push_dbscan_chain(item, 1, NULL,
+            action_ok_playlist_refresh_all_cb, NULL);
    }
    return 0;
 }
@@ -9864,6 +11629,7 @@ static int action_ok_nfs_browse(const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
    char nfs_path[PATH_MAX_LENGTH];
+   const char *menu_label = NULL;
 
    if (!menu_displaylist_build_nfs_root(nfs_path, sizeof(nfs_path)))
    {
@@ -9874,6 +11640,14 @@ static int action_ok_nfs_browse(const char *path,
             MESSAGE_QUEUE_CATEGORY_ERROR);
       return -1;
    }
+
+   menu_entries_get_last_stack(NULL, &menu_label, NULL, NULL, NULL);
+   if (string_is_equal(menu_label,
+            MENU_ENUM_LABEL_DEFERRED_MANUAL_CONTENT_SCAN_DIR_LIST_STR))
+      return generic_action_ok_displaylist_push(
+            nfs_path, nfs_path, label, type, idx, entry_idx,
+            ACTION_OK_DL_MANUAL_SCAN_DIR_LIST);
+
    filebrowser_set_type(FILEBROWSER_SELECT_FILE);
    return generic_action_ok_displaylist_push(
       nfs_path,
@@ -9889,6 +11663,7 @@ static int action_ok_smb_browse(const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
    settings_t *settings = config_get_ptr();
+   const char *menu_label = NULL;
    char smb_path[PATH_MAX_LENGTH];
 
    if (!settings->bools.smb_client_enable)
@@ -9910,6 +11685,13 @@ static int action_ok_smb_browse(const char *path,
             MESSAGE_QUEUE_CATEGORY_ERROR);
       return -1;
    }
+
+   menu_entries_get_last_stack(NULL, &menu_label, NULL, NULL, NULL);
+   if (string_is_equal(menu_label,
+            MENU_ENUM_LABEL_DEFERRED_MANUAL_CONTENT_SCAN_DIR_LIST_STR))
+      return generic_action_ok_displaylist_push(
+            smb_path, smb_path, label, type, idx, entry_idx,
+            ACTION_OK_DL_MANUAL_SCAN_DIR_LIST);
 
    /* Push as a content list under the same label Load Content uses:
     * files inside then bind to the detect-core handler instead of
@@ -9988,6 +11770,14 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
 #endif
          {MENU_ENUM_LABEL_RUN_MUSIC,                           action_ok_audio_run},
          {MENU_ENUM_LABEL_INPUT_BT_PAIR,                       action_ok_input_bt_pair},
+         {MENU_ENUM_LABEL_INPUT_DEVICE_IGNORE,                 action_ok_input_device_ignore},
+         {MENU_ENUM_LABEL_INPUT_DEVICE_UNIGNORE,               action_ok_input_device_unignore},
+#ifdef HAVE_WINUSB_BIND
+         {MENU_ENUM_LABEL_INPUT_DS3_ENABLE,                    action_ok_input_ds3_enable},
+         {MENU_ENUM_LABEL_INPUT_DS3_RESTORE,                   action_ok_input_ds3_restore},
+         {MENU_ENUM_LABEL_INPUT_GCA_ENABLE,                    action_ok_input_gca_enable},
+         {MENU_ENUM_LABEL_INPUT_XID_ENABLE,                    action_ok_input_xid_enable},
+#endif
 #ifdef HAVE_AUDIOMIXER
          {MENU_ENUM_LABEL_ADD_TO_MIXER_AND_COLLECTION,         action_ok_audio_add_to_mixer_and_collection},
          {MENU_ENUM_LABEL_ADD_TO_MIXER_AND_COLLECTION_AND_PLAY,action_ok_audio_add_to_mixer_and_collection_and_play},
@@ -10027,12 +11817,14 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
          {MENU_ENUM_LABEL_DOWNLOAD_CORE_CONTENT_DIRS,          action_ok_core_content_dirs_list},
          {MENU_ENUM_LABEL_DOWNLOAD_CORE_SYSTEM_FILES,          action_ok_core_system_files_list},
          {MENU_ENUM_LABEL_CORE_UPDATER_LIST,                   action_ok_core_updater_list},
+         {MENU_ENUM_LABEL_SIMPLE_CORE_SYSTEM,                  action_ok_simple_core_system},
          {MENU_ENUM_LABEL_UPDATE_INSTALLED_CORES,              action_ok_update_installed_cores},
 #if defined(ANDROID)
          {MENU_ENUM_LABEL_SWITCH_INSTALLED_CORES_PFD,          action_ok_switch_installed_cores_pfd},
 #endif
          {MENU_ENUM_LABEL_PL_THUMBNAILS_UPDATER_LIST,          action_ok_pl_thumbnails_updater_list},
          {MENU_ENUM_LABEL_DOWNLOAD_PL_ENTRY_THUMBNAILS,        action_ok_pl_entry_content_thumbnails},
+         {MENU_ENUM_LABEL_SIMPLE_BOX_ART_ALL,                  action_ok_simple_box_art_all},
          {MENU_ENUM_LABEL_UPDATE_LAKKA,                        action_ok_lakka_list},
          {MENU_ENUM_LABEL_NETPLAY_REFRESH_ROOMS,               action_ok_push_netplay_refresh_rooms},
 #ifdef HAVE_NETPLAYDISCOVERY
@@ -10069,7 +11861,8 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
          {MENU_ENUM_LABEL_OVERLAY_LAYOUT_SCOPE,                action_ok_overlay_layout_scope},
          {MENU_ENUM_LABEL_OVERLAY_LAYOUT_DRAWN,                action_ok_overlay_layout_drawn},
          {MENU_ENUM_LABEL_OVERLAY_LAYOUT_FILL,                 action_ok_overlay_layout_fill},
-         {MENU_ENUM_LABEL_OVERLAY_LAYOUT_STROKE,               action_ok_overlay_layout_stroke},
+         {MENU_ENUM_LABEL_OVERLAY_LAYOUT_STROKE_ITEM,          action_ok_overlay_layout_stroke_item},
+         {MENU_ENUM_LABEL_OVERLAY_LAYOUT_FILL_OPACITY_ITEM,    action_ok_overlay_layout_fill_opacity_item},
          {MENU_ENUM_LABEL_OVERLAY_LAYOUT_CONTROL,              action_ok_overlay_layout_control},
          {MENU_ENUM_LABEL_OVERLAY_LAYOUT_PROFILE_SAVE,         action_ok_overlay_layout_profile_save},
          {MENU_ENUM_LABEL_OVERLAY_LAYOUT_PROFILE_LOAD_ITEM,    action_ok_overlay_layout_profile_load_item},
@@ -10079,6 +11872,8 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
          {MENU_ENUM_LABEL_OVERLAY_CUSTOM_LABEL,                action_ok_overlay_custom_label},
          {MENU_ENUM_LABEL_OVERLAY_CUSTOM_INPUT_ITEM,           action_ok_overlay_custom_input_item},
          {MENU_ENUM_LABEL_OVERLAY_CUSTOM_REMOVE,               action_ok_overlay_custom_remove},
+         {MENU_ENUM_LABEL_OVERLAY_GAMEPAD_EXPORT,              action_ok_overlay_gamepad_export},
+         {MENU_ENUM_LABEL_OVERLAY_GAMEPAD_IMPORT,              action_ok_overlay_gamepad_import},
 #endif
          {MENU_ENUM_LABEL_ADD_TO_FAVORITES_PLAYLIST,           action_ok_add_to_favorites_playlist},
          {MENU_ENUM_LABEL_ADD_ENTRY_TO_PLAYLIST,               action_ok_add_entry_to_playlist},
@@ -10115,10 +11910,13 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
          {MENU_ENUM_LABEL_OSK_OVERLAY_PRESET,                  action_ok_osk_overlay_preset},
          {MENU_ENUM_LABEL_RECORD_CONFIG,                       action_ok_record_configfile},
          {MENU_ENUM_LABEL_STREAM_CONFIG,                       action_ok_stream_configfile},
+#ifdef HAVE_VULKAN_CUSTOM_DRIVER
+         {MENU_ENUM_LABEL_VIDEO_VULKAN_DRIVER_PATH,            action_ok_vulkan_driver},
+#endif
 #ifdef HAVE_RGUI
          {MENU_ENUM_LABEL_RGUI_MENU_THEME_PRESET,              action_ok_rgui_menu_theme_preset},
 #endif
-         {MENU_ENUM_LABEL_MANUAL_CONTENT_SCAN_DIR,             action_ok_push_manual_content_scan_dir_select},
+         {MENU_ENUM_LABEL_MANUAL_CONTENT_SCAN_DIR,             action_ok_push_manual_content_scan_dir_list},
          {MENU_ENUM_LABEL_SCAN_METHOD,                         action_ok_scan_method},
          {MENU_ENUM_LABEL_SCAN_USE_DB,                         action_ok_scan_use_db},
          {MENU_ENUM_LABEL_SCAN_DB_SELECT,                      action_ok_scan_db_select},
@@ -10175,6 +11973,7 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
          {MENU_ENUM_LABEL_PLAYLIST_MANAGER_RESET_CORES,        action_ok_playlist_reset_cores},
          {MENU_ENUM_LABEL_PLAYLIST_MANAGER_CLEAN_PLAYLIST,     action_ok_playlist_clean},
          {MENU_ENUM_LABEL_PLAYLIST_MANAGER_REFRESH_PLAYLIST,   action_ok_playlist_refresh},
+         {MENU_ENUM_LABEL_PLAYLIST_MANAGER_REFRESH_ALL_PLAYLISTS, action_ok_playlist_refresh_all},
          {MENU_ENUM_LABEL_ACCOUNTS_RETRO_ACHIEVEMENTS,         action_ok_push_accounts_cheevos_list},
 #ifdef HAVE_LAKKA
          {MENU_ENUM_LABEL_EJECT_DISC,                          action_ok_push_eject_disc},
@@ -10191,6 +11990,31 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
          {MENU_ENUM_LABEL_ACHIEVEMENT_LIST,                    action_ok_push_default},
          {MENU_ENUM_LABEL_DISK_OPTIONS,                        action_ok_push_default},
          {MENU_ENUM_LABEL_SETTINGS,                            action_ok_push_default},
+         {MENU_ENUM_LABEL_SIMPLE_CONTINUE,                     action_ok_simple_continue},
+         {MENU_ENUM_LABEL_SIMPLE_DOWNLOADS_MORE, action_ok_simple_more},
+         {MENU_ENUM_LABEL_SIMPLE_ADD_GAMES, action_ok_simple_alias},
+         {MENU_ENUM_LABEL_SIMPLE_BROWSE_FILES, action_ok_simple_alias},
+         {MENU_ENUM_LABEL_SIMPLE_PLAY_ONLINE, action_ok_simple_alias},
+         {MENU_ENUM_LABEL_SIMPLE_ALL_SETTINGS, action_ok_simple_alias},
+         {MENU_ENUM_LABEL_SIMPLE_ABOUT, action_ok_simple_alias},
+         {MENU_ENUM_LABEL_SIMPLE_GAME_MENU, action_ok_simple_alias},
+         {MENU_ENUM_LABEL_SIMPLE_GAME_OPTIONS, action_ok_simple_alias},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_TOUCH, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_CONTROLLER, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_SKIP, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_FOLDER, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_NO_GAMES, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_CORES, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_LATER, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_BIOS, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_DONE, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_BACK, action_ok_simple_setup},
+#ifdef HAVE_CONFIGFILE
+         {MENU_ENUM_LABEL_SIMPLE_KEEP_GAME, action_ok_simple_keep},
+         {MENU_ENUM_LABEL_SIMPLE_KEEP_CORE, action_ok_simple_keep},
+         {MENU_ENUM_LABEL_SIMPLE_KEEP_NONE, action_ok_simple_keep},
+#endif
          {MENU_ENUM_LABEL_FRONTEND_COUNTERS,                   action_ok_push_default},
          {MENU_ENUM_LABEL_CORE_COUNTERS,                       action_ok_push_default},
          {MENU_ENUM_LABEL_ONLINE_UPDATER,                      action_ok_push_default},
@@ -10225,6 +12049,7 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
          {MENU_ENUM_LABEL_REMAP_FILE_REMOVE_GAME,              action_ok_remap_file_remove_game},
          {MENU_ENUM_LABEL_REMAP_FILE_RESET,                    action_ok_remap_file_reset},
          {MENU_ENUM_LABEL_INPUT_REMAP_FIND,                    action_ok_input_remap_find},
+         {MENU_ENUM_LABEL_INPUT_PLAYS_AS_ADD,                  action_ok_input_plays_as_add_dropdown_box_list},
          {MENU_ENUM_LABEL_REMAP_FILE_FLUSH,                    action_ok_remap_file_flush},
          {MENU_ENUM_LABEL_OVERRIDE_FILE_LOAD,                  action_ok_override_file},
          {MENU_ENUM_LABEL_OVERRIDE_FILE_SAVE_AS,               action_ok_override_file_save_as},
@@ -10239,6 +12064,7 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
          {MENU_ENUM_LABEL_FILE_BROWSER_OPEN_PICKER,            action_ok_open_picker},
 #ifdef HAVE_BLUETOOTH
          {MENU_ENUM_LABEL_BLUETOOTH_SETTINGS,                  action_ok_bluetooth_list},
+         {MENU_ENUM_LABEL_BLUETOOTH_SCAN,                      action_ok_bluetooth_scan},
 #endif
 #ifdef HAVE_NETWORKING
 #ifdef HAVE_WIFI
@@ -10263,6 +12089,13 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
          {MENU_ENUM_LABEL_EXPLORE_TAB,                         action_ok_push_default},
          {MENU_ENUM_LABEL_CONTENTLESS_CORES_TAB,               action_ok_push_default},
       };
+
+      /* Before the map, which has the lists they open elsewhere */
+      if (menu_displaylist_simple_opens((enum msg_hash_enums)cbs->enum_idx))
+      {
+         BIND_ACTION_OK(cbs, action_ok_simple_more);
+         return 0;
+      }
 
       {
          size_t m;
@@ -10311,6 +12144,9 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
          {MENU_ENUM_LABEL_RECORD_CONFIG,                       action_ok_record_configfile},
          {MENU_ENUM_LABEL_STREAM_CONFIG,                       action_ok_stream_configfile},
          {MENU_ENUM_LABEL_RGUI_MENU_THEME_PRESET,              action_ok_rgui_menu_theme_preset},
+#ifdef HAVE_VULKAN_CUSTOM_DRIVER
+         {MENU_ENUM_LABEL_VIDEO_VULKAN_DRIVER_PATH,            action_ok_vulkan_driver},
+#endif
          {MENU_ENUM_LABEL_ACCOUNTS_RETRO_ACHIEVEMENTS,         action_ok_push_accounts_cheevos_list},
          {MENU_ENUM_LABEL_FAVORITES,                           action_ok_push_content_list},
          {MENU_ENUM_LABEL_DOWNLOADED_FILE_DETECT_CORE_LIST,    action_ok_push_downloads_dir},
@@ -10441,6 +12277,11 @@ static int menu_cbs_init_bind_ok_compare_type(menu_file_list_cbs_t *cbs,
    {
       BIND_ACTION_OK(cbs, action_ok_input_description_kbd_dropdown_box_list);
    }
+   else if (   (type >= MENU_SETTINGS_INPUT_PLAYS_AS_BEGIN)
+            && (type <= MENU_SETTINGS_INPUT_PLAYS_AS_END))
+   {
+      BIND_ACTION_OK(cbs, action_ok_input_plays_as_dropdown_box_list);
+   }
    else
    {
       switch (type)
@@ -10526,6 +12367,12 @@ static int menu_cbs_init_bind_ok_compare_type(menu_file_list_cbs_t *cbs,
           case MENU_SETTING_DROPDOWN_ITEM_INPUT_SELECT_RESERVED_DEVICE:
               BIND_ACTION_OK(cbs, action_ok_push_dropdown_item_input_select_reserved_device);
               break;
+         case MENU_SETTING_DROPDOWN_ITEM_INPUT_PLAYS_AS:
+            BIND_ACTION_OK(cbs, action_ok_push_dropdown_item_input_plays_as);
+            break;
+         case MENU_SETTING_DROPDOWN_ITEM_INPUT_PLAYS_AS_ADD:
+            BIND_ACTION_OK(cbs, action_ok_push_dropdown_item_input_plays_as_add);
+            break;
 #ifdef ANDROID
           case MENU_SETTING_DROPDOWN_ITEM_INPUT_SELECT_PHYSICAL_KEYBOARD:
               BIND_ACTION_OK(cbs, action_ok_push_dropdown_item_input_select_physical_keyboard);
@@ -10590,6 +12437,11 @@ static int menu_cbs_init_bind_ok_compare_type(menu_file_list_cbs_t *cbs,
          case FILE_TYPE_RGUI_THEME_PRESET:
             BIND_ACTION_OK(cbs, action_ok_rgui_menu_theme_preset_load);
             break;
+#ifdef HAVE_VULKAN_CUSTOM_DRIVER
+         case FILE_TYPE_VULKAN_DRIVER:
+            BIND_ACTION_OK(cbs, action_ok_vulkan_driver_load);
+            break;
+#endif
          case FILE_TYPE_REMAP:
             BIND_ACTION_OK(cbs, action_ok_remap_file_load);
             break;
@@ -10636,6 +12488,13 @@ static int menu_cbs_init_bind_ok_compare_type(menu_file_list_cbs_t *cbs,
                BIND_ACTION_OK(cbs, action_ok_override_file_load);
                break;
             }
+#ifdef HAVE_OVERLAY
+            if (string_is_equal(menu_label, MENU_ENUM_LABEL_OVERLAY_GAMEPAD_IMPORT_STR))
+            {
+               BIND_ACTION_OK(cbs, action_ok_overlay_gamepad_import_file);
+               break;
+            }
+#endif
             BIND_ACTION_OK(cbs, action_ok_config_load);
             break;
          case FILE_TYPE_PARENT_DIRECTORY:
@@ -10662,10 +12521,16 @@ static int menu_cbs_init_bind_ok_compare_type(menu_file_list_cbs_t *cbs,
                BIND_ACTION_OK(cbs, action_ok_push_random_dir);
             break;
          case FILE_TYPE_CARCHIVE:
-            if (filebrowser_get_type() == FILEBROWSER_SCAN_FILE)
+            if (filebrowser_get_type() == FILEBROWSER_MANUAL_SCAN_DIR)
             {
                BIND_ACTION_OK(cbs, action_ok_path_manual_scan_directory);
             }
+#ifdef HAVE_LIBRETRODB
+            else if (filebrowser_get_type() == FILEBROWSER_SCAN_FILE)
+            {
+               BIND_ACTION_OK(cbs, action_ok_path_scan_file);
+            }
+#endif
 #ifdef HAVE_COMPRESSION
             else if (filebrowser_get_type() == FILEBROWSER_SELECT_OVERLAY)
             {
@@ -10824,10 +12689,16 @@ static int menu_cbs_init_bind_ok_compare_type(menu_file_list_cbs_t *cbs,
 #endif
             /* fall through */
          case FILE_TYPE_PLAIN:
-            if (filebrowser_get_type() == FILEBROWSER_SCAN_FILE)
+            if (filebrowser_get_type() == FILEBROWSER_MANUAL_SCAN_DIR)
             {
                BIND_ACTION_OK(cbs, action_ok_path_manual_scan_directory);
             }
+#ifdef HAVE_LIBRETRODB
+            else if (filebrowser_get_type() == FILEBROWSER_SCAN_FILE)
+            {
+               BIND_ACTION_OK(cbs, action_ok_path_scan_file);
+            }
+#endif
             else if (cbs->enum_idx != MSG_UNKNOWN)
             {
                switch (cbs->enum_idx)
@@ -10996,6 +12867,33 @@ static int menu_cbs_init_bind_ok_compare_type(menu_file_list_cbs_t *cbs,
    return 0;
 }
 
+/* Content Location's places open its folder picker instead of
+ * Load Content's browser. Browse SMB Share and Browse NFS Export
+ * keep their own actions, which check the menu they are in. */
+static int menu_cbs_init_bind_ok_manual_content_scan_dir_list(
+      menu_file_list_cbs_t *cbs)
+{
+   switch (cbs->enum_idx)
+   {
+      case MENU_ENUM_LABEL_MANUAL_CONTENT_SCAN_DIR:
+         BIND_ACTION_OK(cbs, action_ok_push_manual_content_scan_dir_select);
+         break;
+      case MENU_ENUM_LABEL_FAVORITES:
+         BIND_ACTION_OK(cbs, action_ok_manual_content_scan_dir_start);
+         break;
+      case MENU_ENUM_LABEL_DOWNLOADED_FILE_DETECT_CORE_LIST:
+         BIND_ACTION_OK(cbs, action_ok_manual_content_scan_dir_downloads);
+         break;
+      case MENU_ENUM_LABEL_FILE_DETECT_CORE_LIST_PUSH_DIR:
+         BIND_ACTION_OK(cbs, action_ok_manual_content_scan_dir_drive);
+         break;
+      default:
+         return -1;
+   }
+
+   return 0;
+}
+
 int menu_cbs_init_bind_ok(menu_file_list_cbs_t *cbs,
       const char *path,
       const char *label, size_t lbl_len,
@@ -11006,6 +12904,11 @@ int menu_cbs_init_bind_ok(menu_file_list_cbs_t *cbs,
       return -1;
 
    BIND_ACTION_OK(cbs, action_ok_lookup_setting);
+
+   if (     string_is_equal(menu_label,
+               MENU_ENUM_LABEL_DEFERRED_MANUAL_CONTENT_SCAN_DIR_LIST_STR)
+         && menu_cbs_init_bind_ok_manual_content_scan_dir_list(cbs) == 0)
+      return 0;
 
    if (menu_cbs_init_bind_ok_compare_label(cbs, label) == 0)
       return 0;

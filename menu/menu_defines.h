@@ -17,6 +17,8 @@
 #ifndef __MENU_DEFINES__H
 #define __MENU_DEFINES__H
 
+#include <stdint.h>
+
 #include <retro_common_api.h>
 
 #include "../audio/audio_defines.h"
@@ -94,6 +96,45 @@ enum menu_startup_page_type
    MENU_STARTUP_PAGE_START_DIRECTORY,
    MENU_STARTUP_PAGE_DOWNLOADS,
    MENU_STARTUP_PAGE_LAST
+};
+
+enum menu_layout_type
+{
+   MENU_LAYOUT_CLASSIC = 0,
+   MENU_LAYOUT_SIMPLE,
+   MENU_LAYOUT_LAST
+};
+
+/* What "fullscreen over notch" was before the Simple layout turned it on */
+enum menu_simple_notch
+{
+   MENU_SIMPLE_NOTCH_UNSET = 0,
+   MENU_SIMPLE_NOTCH_WAS_OFF,
+   MENU_SIMPLE_NOTCH_WAS_ON,
+   MENU_SIMPLE_NOTCH_LAST
+};
+
+/* The simple driver's highlight colors */
+enum menu_simple_color
+{
+   MENU_SIMPLE_COLOR_VIOLET = 0,
+   MENU_SIMPLE_COLOR_YELLOW,
+   MENU_SIMPLE_COLOR_ORANGE,
+   MENU_SIMPLE_COLOR_RED,
+   MENU_SIMPLE_COLOR_PINK,
+   MENU_SIMPLE_COLOR_BLUE,
+   MENU_SIMPLE_COLOR_GREEN,
+   MENU_SIMPLE_COLOR_WHITE,
+   MENU_SIMPLE_COLOR_LAST
+};
+
+/* Which way up the app is kept, the menu and games (Android) */
+enum orientation_lock
+{
+   ORIENTATION_LOCK_AUTO = 0,
+   ORIENTATION_LOCK_PORTRAIT,
+   ORIENTATION_LOCK_LANDSCAPE,
+   ORIENTATION_LOCK_LAST
 };
 
 enum menu_image_type
@@ -601,6 +642,7 @@ struct menu_dialog
    unsigned              confirm_msg;
    unsigned              confirm_cmd;
    unsigned              pending_cmd;
+   uint8_t               first_run_downloads; /* bundles to fetch on OK */
    bool                  confirm_hover_ok;
    bool                  confirm_hover_back;
    bool                  pending_push;

@@ -103,7 +103,8 @@ static int action_cancel_state_slot_run(const char *path,
    if (!(runloop_st->flags & RUNLOOP_FLAG_CORE_RUNNING))
       command_event(CMD_EVENT_UNLOAD_CORE, NULL);
 
-   menu_st->driver_data->state_slot_run = 0;
+   menu_st->driver_data->state_slot_run         = 0;
+   menu_st->driver_data->state_slot_run_pending = false;
 
    menu_st->flags |=  MENU_ST_FLAG_ENTRIES_NEED_REFRESH;
    menu_st->flags &= ~MENU_ST_FLAG_PREVENT_POPULATE;
@@ -119,6 +120,21 @@ static int action_cancel_cheat_details(const char *path,
    return action_cancel_pop_default(path, label, type, idx);
 }
 #endif
+
+/* The page the Content Downloader was opened from: the Online Updater, or
+ * Downloads in the Simple layout */
+static const char *action_cancel_content_page(void)
+{
+   size_t i;
+   menu_list_t *menu_list   = menu_state_get_ptr()->entries.list;
+   const file_list_t *stack = menu_list ? MENU_LIST_GET(menu_list, 0) : NULL;
+
+   for (i = stack ? stack->size : 0; i-- > 0; )
+      if (string_is_equal(stack->list[i].label,
+               MENU_ENUM_LABEL_DEFERRED_SIMPLE_DOWNLOADS_LIST_STR))
+         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_DOWNLOADS_LIST_STR;
+   return MENU_ENUM_LABEL_ONLINE_UPDATER_STR;
+}
 
 static int action_cancel_core_content(const char *path,
       const char *label, unsigned type, size_t idx)
@@ -142,12 +158,18 @@ static int action_cancel_core_content(const char *path,
    if (string_is_equal(menu_label, MENU_ENUM_LABEL_DEFERRED_CORE_UPDATER_LIST_STR))
       return action_cancel_pop_default(path, label, type, idx);
 
+   /* So is the system files list: the Simple layout opens it from
+    * Downloads, with no 'Online Updater' under it */
+   if (string_is_equal(menu_label, MENU_ENUM_LABEL_DEFERRED_CORE_SYSTEM_FILES_LIST_STR))
+      return action_cancel_pop_default(path, label, type, idx);
+
    if (string_is_equal(menu_label, MENU_ENUM_LABEL_DEFERRED_CORE_CONTENT_DIRS_LIST_STR))
-      menu_entries_flush_stack(MENU_ENUM_LABEL_ONLINE_UPDATER_STR, 0);
+      menu_entries_flush_stack(action_cancel_content_page(), 0);
    else if (string_is_equal(menu_label, MENU_ENUM_LABEL_DOWNLOAD_CORE_CONTENT_DIRS_STR))
-      menu_entries_flush_stack(MENU_ENUM_LABEL_ONLINE_UPDATER_STR, 0);
+      menu_entries_flush_stack(action_cancel_content_page(), 0);
    else if (string_is_equal(menu_label, MENU_ENUM_LABEL_DEFERRED_CORE_CONTENT_LIST_STR))
    {
+      const char *page = action_cancel_content_page();
       /* Remember which directory is being left so that when the user
        * goes back to the parent, it selects the core content directory
        * the user was just in. */
@@ -155,17 +177,18 @@ static int action_cancel_core_content(const char *path,
          strlcpy(menu->core_content_dir, path_basename(menu_path),
                sizeof(menu->core_content_dir));
 
-      menu_entries_flush_stack(MENU_ENUM_LABEL_ONLINE_UPDATER_STR, 0);
+      menu_entries_flush_stack(page, 0);
 #ifdef HAVE_NETWORKING
       /* Allow going back from sub-categories within the Content Downloader. */
       action_ok_core_content_dirs_list(
             msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DOWNLOAD_CORE_CONTENT),
             MENU_ENUM_LABEL_DOWNLOAD_CORE_CONTENT_DIRS_STR,
-            MENU_SETTING_ACTION, 0, 0);
+            MENU_SETTING_ACTION,
+            /* Back on Downloads, the row it was opened from */
+            string_is_equal(page, MENU_ENUM_LABEL_ONLINE_UPDATER_STR)
+            ? 0 : menu_state_get_ptr()->selection_ptr, 0);
 #endif
    }
-   else if (string_is_equal(menu_label, MENU_ENUM_LABEL_DEFERRED_CORE_SYSTEM_FILES_LIST_STR))
-      menu_entries_flush_stack(MENU_ENUM_LABEL_ONLINE_UPDATER_STR, 0);
    else
       menu_entries_flush_stack(MENU_ENUM_LABEL_ADD_CONTENT_LIST_STR, 0);
 

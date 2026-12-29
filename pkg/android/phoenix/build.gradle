@@ -90,13 +90,20 @@ android {
     /* Installs alongside the Play Store builds (com.retroarch,
      * com.retroarch.aarch64) */
     custom {
-      applicationIdSuffix '.custom'
-      resValue "string", "app_name", "RetroArch Custom"
+      /* The id its first builds had, so that it installs over them */
+      applicationIdSuffix '.custom.simpletest'
+      resValue "string", "app_name", "RetroArch Simple"
       buildConfigField "boolean", "PLAY_STORE_BUILD", "false"
 
       dimension "variant"
       ndk {
         abiFilters 'arm64-v8a'
+      }
+      /* Starts in the simple menu driver */
+      externalNativeBuild {
+        ndkBuild {
+          arguments "SIMPLE_MENU_TEST=1"
+        }
       }
     }
     playStoreNormal {
@@ -172,6 +179,12 @@ android {
       jni.srcDirs = []
       res.srcDirs = ['res', '../phoenix-common/res']
     }
+    debug {
+      manifest.srcFile 'src/debug/AndroidManifest.xml'
+    }
+    release {
+      manifest.srcFile 'src/release/AndroidManifest.xml'
+    }
     normal {
       java.srcDirs += ['../play-core-stub']
     }
@@ -184,6 +197,8 @@ android {
     }
     custom {
       java.srcDirs += ['../play-core-stub']
+      /* The violet icon */
+      res.srcDirs += ['res-tester']
     }
     playStoreNormal {
       java.srcDirs += ['../play-core-impl']
@@ -211,9 +226,29 @@ android {
         keyPassword RELEASE_KEY_PASSWORD
       }
     }
+    /* One debug key kept outside the repository, copied
+     * to each build machine, so debug builds from any of them update each
+     * other. The passwords are the standard public debug ones. */
+    def testerStore = file(project.findProperty("RA_TESTER_STORE_FILE")
+        ?: "${System.getProperty('user.home')}/.android/ra-tester.keystore")
+    if (testerStore.exists()) {
+      raTester {
+        storeFile testerStore
+        storePassword 'android'
+        keyAlias 'androiddebugkey'
+        keyPassword 'android'
+      }
+    } else {
+      logger.warn("No ${testerStore}: test build signed with this machine's debug key")
+    }
   }
 
   buildTypes {
+    if (signingConfigs.findByName("raTester")) {
+      debug {
+        signingConfig signingConfigs.raTester
+      }
+    }
     if (project.hasProperty("RELEASE_STORE_FILE")) {
       release {
         signingConfig signingConfigs.release

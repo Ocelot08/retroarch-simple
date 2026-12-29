@@ -23,6 +23,8 @@
 
 #include <string/stdstring.h>
 #include <file/file_path.h>
+#include <lists/dir_list.h>
+#include <lists/string_list.h>
 #include <net/net_http.h>
 
 #include "tasks_internal.h"
@@ -35,6 +37,7 @@
 
 #ifdef RARCH_INTERNAL
 #include "../gfx/gfx_thumbnail.h"
+#include "../gfx/gfx_thumbnail_system.h"
 #ifdef HAVE_MENU
 #include "../menu/menu_cbs.h"
 #include "../menu/menu_driver.h"
@@ -55,9 +58,12 @@ enum pl_thumb_flags
 {
    PL_THUMB_FLAG_OVERWRITE          = (1 << 0),
    PL_THUMB_FLAG_RIGHT_THUMB_EXISTS = (1 << 1),
-   PL_THUMB_FLAG_LEFT_THUMB_EXISTS  = (1 << 2),
-   PL_THUMB_FLAG_HTTP_TASK_COMPLETE = (1 << 3)
+   PL_THUMB_FLAG_LEFT_THUMB_EXISTS  = (1 << 2)
 };
+
+/* Watchdog for a pass waiting on its transfer: the transfer's callback
+ * wakes the task, and the transfer ends itself when its peer stalls. */
+#define PL_THUMB_HTTP_PARK_USEC 1000000
 
 typedef struct pl_thumb_handle
 {
@@ -78,6 +84,12 @@ typedef struct pl_thumb_handle
    size_t list_size;
    size_t list_index;
    unsigned type_idx;
+
+   /* Set by the transfer's callback on the main thread, read by the
+    * handler on the worker. */
+   retro_atomic_int_t http_done;
+   /* The task's ident, for the callback's wake. */
+   uint32_t ident;
 
    enum pl_thumb_status status;
    enum playlist_thumbnail_name_flags name_flags;
@@ -229,6 +241,14 @@ static bool task_pl_thumbnail_get_thumbnail_paths(
    else
       system_name = db_name;
 
+   /* The server has full system names only */
+   {
+      const char *full = gfx_thumbnail_system_full(system_name,
+            pl_thumb->thumbnail_path_data->content_path);
+      if (full)
+         system_name = full;
+   }
+
    /* Generate local path */
    fill_pathname_join_special(path, pl_thumb->dir_thumbnails,
          system_name, path_size);
@@ -277,7 +297,10 @@ void cb_http_task_download_pl_thumbnail(
    if (!(pl_thumb = (pl_thumb_handle_t*)transf->user_data))
       goto finish;
 
-   pl_thumb->flags |= PL_THUMB_FLAG_HTTP_TASK_COMPLETE;
+   /* The task keeps pl_thumb until it has seen this, so both stay
+    * valid here. */
+   retro_atomic_store_release_int(&pl_thumb->http_done, 1);
+   task_queue_wake(pl_thumb->ident);
 
    /* Remaining sanity checks...
     * > data->data is NULL by design: the body was streamed to
@@ -331,7 +354,7 @@ static void download_pl_thumbnail(pl_thumb_handle_t *pl_thumb)
             return; /* If this happens then everything is broken anyway... */
 
          /* Initialise http task status */
-         pl_thumb->flags             &= ~PL_THUMB_FLAG_HTTP_TASK_COMPLETE;
+         retro_atomic_store_release_int(&pl_thumb->http_done, 0);
 
          transf->enum_idx             = MSG_UNKNOWN;
          transf->path[0]              = '\0';
@@ -354,7 +377,7 @@ static void download_pl_thumbnail(pl_thumb_handle_t *pl_thumb)
                      transf->path,
                      msg_hash_to_str(MSG_FAILED_TO_CREATE_THE_DIRECTORY));
                free(transf);
-               pl_thumb->flags |= PL_THUMB_FLAG_HTTP_TASK_COMPLETE;
+               retro_atomic_store_release_int(&pl_thumb->http_done, 1);
                return;
             }
          }
@@ -368,9 +391,26 @@ static void download_pl_thumbnail(pl_thumb_handle_t *pl_thumb)
          if (!(pl_thumb->http_task = (retro_task_t*)task_push_http_download_file(
                url, transf->path, true, NULL,
                cb_http_task_download_pl_thumbnail, transf)))
-            pl_thumb->flags             |= PL_THUMB_FLAG_HTTP_TASK_COMPLETE;
+            retro_atomic_store_release_int(&pl_thumb->http_done, 1);
       }
    }
+}
+
+/* Whether the transfer this task started has yet to call back.  The
+ * callback writes into pl_thumb, so the task does not free it - even
+ * when cancelled - until it has; meanwhile a pass parks until the
+ * callback wakes it. */
+static bool pl_thumb_http_pending(retro_task_t *task,
+      pl_thumb_handle_t *pl_thumb)
+{
+   if (     pl_thumb->http_task
+         && !retro_atomic_load_acquire_int(&pl_thumb->http_done))
+   {
+      task_queue_park(task, PL_THUMB_HTTP_PARK_USEC);
+      return true;
+   }
+   pl_thumb->http_task = NULL;
+   return false;
 }
 
 static void free_pl_thumb_handle(pl_thumb_handle_t *pl_thumb)
@@ -428,7 +468,11 @@ static void task_pl_thumbnail_download_handler(retro_task_t *task)
    flg = task_get_flags(task);
 
    if ((flg & RETRO_TASK_FLG_CANCELLED) > 0)
+   {
+      if (pl_thumb_http_pending(task, pl_thumb))
+         return;
       goto task_finished;
+   }
 
    switch (pl_thumb->status)
    {
@@ -489,17 +533,8 @@ static void task_pl_thumbnail_download_handler(retro_task_t *task)
          /* Ensure that we only enqueue one transfer
           * at a time... */
 
-         /* > If HTTP task is NULL, then it either finished
-          *   or an error occurred - in either case,
-          *   current task is 'complete' */
-         if (!pl_thumb->http_task)
-            pl_thumb->flags             |= PL_THUMB_FLAG_HTTP_TASK_COMPLETE;
-         /* > Wait for task_push_http_download_file()
-          *   callback to trigger */
-         else if (!(pl_thumb->flags & PL_THUMB_FLAG_HTTP_TASK_COMPLETE))
+         if (pl_thumb_http_pending(task, pl_thumb))
             break;
-
-         pl_thumb->http_task = NULL;
 
          /* Check whether all thumbnail types have been processed */
          /* TODO/FIXME - turn 3 into 4 when we re-enable Named_Logos for fetching */
@@ -563,10 +598,11 @@ static bool task_pl_thumbnail_finder(retro_task_t *task, void *user_data)
    return false;
 }
 
-bool task_push_pl_thumbnail_download(
+static bool pl_thumbnail_download_push(
       const char *system,
       const playlist_config_t *playlist_config,
-      const char *dir_thumbnails)
+      const char *dir_thumbnails,
+      retro_task_callback_t cb, void *user_data)
 {
    task_finder_data_t find_data;
    const char *playlist_file     = NULL;
@@ -618,6 +654,8 @@ bool task_push_pl_thumbnail_download(
    pl_thumb->playlist            = NULL;
    pl_thumb->thumbnail_path_data = NULL;
    pl_thumb->http_task           = NULL;
+   pl_thumb->ident               = task->ident;
+   retro_atomic_int_init(&pl_thumb->http_done, 0);
    pl_thumb->list_size           = 0;
    pl_thumb->list_index          = 0;
    pl_thumb->type_idx            = 1;
@@ -630,6 +668,8 @@ bool task_push_pl_thumbnail_download(
    task->progress                = 0;
    task->progress_cb             = task_window_progress_cb;
    task->flags                  |= RETRO_TASK_FLG_ALTERNATIVE_LOOK;
+   task->callback                = cb;
+   task->user_data               = user_data;
 
    task_queue_push(task);
 
@@ -649,6 +689,84 @@ error:
    }
 
    return false;
+}
+
+bool task_push_pl_thumbnail_download(
+      const char *system,
+      const playlist_config_t *playlist_config,
+      const char *dir_thumbnails)
+{
+   return pl_thumbnail_download_push(system, playlist_config,
+         dir_thumbnails, NULL, NULL);
+}
+
+/* Every playlist's, one playlist after another */
+typedef struct
+{
+   struct string_list *playlists;
+   size_t next;
+   playlist_config_t config;
+   char dir_thumbnails[DIR_MAX_LENGTH];
+} pl_thumb_all_t;
+
+static bool pl_thumb_all_on = false;
+
+static bool pl_thumb_all_next(pl_thumb_all_t *all);
+
+static void cb_pl_thumb_all(retro_task_t *task, void *task_data,
+      void *user_data, const char *err)
+{
+   pl_thumb_all_t *all = (pl_thumb_all_t*)user_data;
+   /* Cancelling one cancels the rest */
+   if (task_get_flags(task) & RETRO_TASK_FLG_CANCELLED)
+      all->next = all->playlists->size;
+   pl_thumb_all_next(all);
+}
+
+/* Starts the next that can be; false, and @all is freed, at the end */
+static bool pl_thumb_all_next(pl_thumb_all_t *all)
+{
+   while (all->next < all->playlists->size)
+   {
+      char system[NAME_MAX_LENGTH];
+      const char *path = all->playlists->elems[all->next++].data;
+      fill_pathname(system, path_basename(path), "", sizeof(system));
+      playlist_config_set_path(&all->config, path);
+      if (pl_thumbnail_download_push(system, &all->config,
+               all->dir_thumbnails, cb_pl_thumb_all, all))
+         return true;
+   }
+   string_list_free(all->playlists);
+   free(all);
+   pl_thumb_all_on = false;
+   return false;
+}
+
+bool task_push_pl_thumbnail_download_all(
+      const char *dir_playlists,
+      const playlist_config_t *playlist_config,
+      const char *dir_thumbnails)
+{
+   pl_thumb_all_t *all = NULL;
+
+   if (     pl_thumb_all_on || !playlist_config
+         || !dir_playlists  || !*dir_playlists
+         || !dir_thumbnails || !*dir_thumbnails)
+      return false;
+   if (!(all = (pl_thumb_all_t*)calloc(1, sizeof(*all))))
+      return false;
+   if (     !playlist_config_copy(playlist_config, &all->config)
+         || !(all->playlists = dir_list_new(dir_playlists, "lpl",
+               false, false, false, false)))
+   {
+      free(all);
+      return false;
+   }
+   dir_list_sort(all->playlists, true);
+   strlcpy(all->dir_thumbnails, dir_thumbnails,
+         sizeof(all->dir_thumbnails));
+   pl_thumb_all_on = true;
+   return pl_thumb_all_next(all);
 }
 
 /*************************************/
@@ -763,7 +881,11 @@ static void task_pl_entry_thumbnail_download_handler(retro_task_t *task)
    flg = task_get_flags(task);
 
    if ((flg & RETRO_TASK_FLG_CANCELLED) > 0)
+   {
+      if (pl_thumb_http_pending(task, pl_thumb))
+         return;
       goto task_finished;
+   }
 
    switch (pl_thumb->status)
    {
@@ -805,17 +927,8 @@ static void task_pl_entry_thumbnail_download_handler(retro_task_t *task)
             /* Ensure that we only enqueue one transfer
              * at a time... */
 
-            /* > If HTTP task is NULL, then it either finished
-             *   or an error occurred - in either case,
-             *   current task is 'complete' */
-            if (!pl_thumb->http_task)
-               pl_thumb->flags |= PL_THUMB_FLAG_HTTP_TASK_COMPLETE;
-            /* > Wait for task_push_http_download_file()
-             *   callback to trigger */
-            else if (!(pl_thumb->flags & PL_THUMB_FLAG_HTTP_TASK_COMPLETE))
+            if (pl_thumb_http_pending(task, pl_thumb))
                break;
-
-            pl_thumb->http_task = NULL;
 
             /* Check whether all thumbnail types have been processed */
             if (pl_thumb->type_idx > 3)
@@ -966,6 +1079,8 @@ bool task_push_pl_entry_thumbnail_download(
    pl_thumb->playlist            = NULL;
    pl_thumb->thumbnail_path_data = thumbnail_path_data;
    pl_thumb->http_task           = NULL;
+   pl_thumb->ident               = task->ident;
+   retro_atomic_int_init(&pl_thumb->http_done, 0);
    pl_thumb->list_size           = playlist_size(playlist);
    pl_thumb->list_index          = idx;
    pl_thumb->type_idx            = 1;

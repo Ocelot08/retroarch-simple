@@ -89,6 +89,7 @@ struct overlay_loader
    bool draw_auto_scale;
    /* The outline's width in sixteenths of a grid cell */
    unsigned draw_stroke;
+   unsigned draw_fill;
 #endif
 
    uint16_t overlay_types;
@@ -661,6 +662,7 @@ static bool task_overlay_load_desc_drawn(
    char key[64];
    char spec[256];
    char label[32];
+   char shape[16];
    char name[96];
    char *tok[6];
    char *p;
@@ -674,6 +676,15 @@ static bool task_overlay_load_desc_drawn(
 
    if (!overlay->config.normalized || w <= 0.0f || h <= 0.0f)
       return false;
+   /* On the screen turned as the page is: a landscape page is shown
+    * on a landscape screen, wherever it was loaded */
+   if (     overlay->aspect_ratio > 0.0f
+         && (overlay->aspect_ratio > 1.0f) != (w > h))
+   {
+      float t = w;
+      w       = h;
+      h       = t;
+   }
    /* The page as it is shown: its own shape, as big as fits */
    if (loader->draw_auto_scale && overlay->aspect_ratio > 0.0f)
    {
@@ -739,13 +750,16 @@ static bool task_overlay_load_desc_drawn(
    label[0] = '\0';
    snprintf(key, sizeof(key), "overlay%u_desc%u_label", ol_idx, desc_idx);
    config_get_array(conf, key, label, sizeof(label));
+   shape[0] = '\0';
+   snprintf(key, sizeof(key), "overlay%u_desc%u_draw", ol_idx, desc_idx);
+   config_get_array(conf, key, shape, sizeof(shape));
 
    {
       unsigned custom = 0;
       snprintf(key, sizeof(key), "overlay%u_desc%u_custom", ol_idx, desc_idx);
       config_get_uint(conf, key, &custom);
       if (!input_overlay_draw_classify(tok[0], movable, custom != 0,
-               label, &draw))
+               shape, label, &draw))
          return false;
    }
 
@@ -783,11 +797,9 @@ static bool task_overlay_load_desc_drawn(
    draw.width  = (unsigned)MIN(1024.0f, MAX(8.0f, 2.0f * rx * w * 1.25f));
    draw.height = (unsigned)MIN(1024.0f, MAX(8.0f, 2.0f * ry * h * 1.25f));
    draw.filled      = (loader->flags & OVERLAY_LOADER_FILLED) != 0;
-   /* Sixteenths of a grid cell (OVERLAY_EDIT_GRID to the longer side
-    * of the screen), drawn 1.25 times as the button is */
-   draw.stroke      = loader->draw_stroke
-      * MAX(VIDEO_SCALE_W(loader->draw_dims),
-            VIDEO_SCALE_H(loader->draw_dims)) / 50.0f / 16.0f * 1.25f;
+   draw.fill        = loader->draw_fill / 100.0f;
+   /* Screen pixels, drawn 1.25 times as the button is */
+   draw.stroke      = loader->draw_stroke * 1.25f;
    draw.pack_width  = (unsigned)MAX(1.0f, 2.0f * pack_rx * w * 1.25f);
    draw.pack_height = (unsigned)MAX(1.0f, 2.0f * pack_ry * h * 1.25f);
 
@@ -1225,6 +1237,16 @@ static bool task_overlay_load_desc(
       if (config_get_uint(conf, overlay_key, &custom))
          desc->custom = (uint16_t)custom;
    }
+   /* What the button and the control it is in are called, where the
+    * system's own names are not what the buttons send */
+   desc->control_name[0] = '\0';
+   strlcpy_lit(overlay_key + _len, "_name", sizeof(overlay_key) - _len);
+   config_get_array(conf, overlay_key, desc->control_name,
+         sizeof(desc->control_name));
+   desc->control_group[0] = '\0';
+   strlcpy_lit(overlay_key + _len, "_group", sizeof(overlay_key) - _len);
+   config_get_array(conf, overlay_key, desc->control_group,
+         sizeof(desc->control_group));
    desc->custom_label[0]   = '\0';
    desc->custom_gamepad[0] = '\0';
    if (desc->custom)
@@ -1954,7 +1976,9 @@ static void task_overlay_handler(retro_task_t *task)
          task_overlay_resolve_iterate(task);
          break;
       case OVERLAY_STATUS_DEFERRED_ERROR:
-         task_set_flags(task, RETRO_TASK_FLG_CANCELLED, true);
+         /* The queue retires a task on FINISHED alone. */
+         task_set_flags(task,
+               RETRO_TASK_FLG_CANCELLED | RETRO_TASK_FLG_FINISHED, true);
          break;
       case OVERLAY_STATUS_DEFERRED_DONE:
       default:
@@ -1989,6 +2013,7 @@ static void task_overlay_handler(retro_task_t *task)
       data->flags                       = loader->flags;
 #ifdef RARCH_INTERNAL
       data->stroke                      = loader->draw_stroke;
+      data->fill                        = loader->draw_fill;
 #endif
       data->overlay_types               = loader->overlay_types;
       data->overlay_path                = loader->overlay_path;
@@ -2218,9 +2243,24 @@ bool task_push_overlay_load_default(
             && string_is_equal(style, "filled"))
          loader->flags |= OVERLAY_LOADER_FILLED;
       config_get_bool(conf, "overlay_drawn_buttons", &drawn);
-      loader->draw_stroke = 2;
-      config_get_uint(conf, "overlay_button_stroke", &loader->draw_stroke);
-      loader->draw_stroke = MAX(1, MIN(loader->draw_stroke, 8));
+      /* Pixels on the screen; before, sixteenths of a grid cell */
+      loader->draw_stroke = 6;
+      if (!config_get_uint(conf, "overlay_button_stroke_px",
+               &loader->draw_stroke))
+      {
+         unsigned sixteenths = 0;
+         if (config_get_uint(conf, "overlay_button_stroke", &sixteenths))
+         {
+            unsigned dims = video_driver_get_output_dims();
+            loader->draw_stroke = (unsigned)(MIN(sixteenths, 8)
+                  * MAX(VIDEO_SCALE_W(dims), VIDEO_SCALE_H(dims))
+                  / 50.0f / 16.0f + 0.5f);
+         }
+      }
+      loader->draw_stroke = MIN(loader->draw_stroke, 20);
+      loader->draw_fill   = 100;
+      config_get_uint(conf, "overlay_button_fill_opacity", &loader->draw_fill);
+      loader->draw_fill   = MIN(loader->draw_fill, 100);
       if (drawn && !is_osk)
       {
          /* The font this build keeps with its overlays, else the

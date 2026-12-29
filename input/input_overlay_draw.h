@@ -53,11 +53,14 @@ typedef struct
    unsigned pack_width;
    unsigned pack_height;
    /* The outline's width in the same pixels, the same for every
-    * button whatever its size; 0 for a width by its size */
+    * button whatever its size, 0 for none; below 0, a width by its
+    * size */
    float stroke;
    /* Filled: a light button with dark label, rather than a dark one
     * with a light outline and label */
    bool filled;
+   /* The opacity of the middle, when not filled */
+   float fill;
    char label[16];
    /* Labels sized as this one is, when not empty, so that buttons of a
     * pair have letters of one size */
@@ -74,10 +77,13 @@ void input_overlay_draw_font_free(overlay_draw_font_t *font);
 /* What a desc doing @action (as overlay configs write it, "a" or
  * "left|up") is drawn as, if it is one of the buttons drawn: @movable
  * tells an analog stick's knob from its ring, and a @custom button is
- * drawn round whatever it does. @label, when not empty, is used in
- * place of the one @action gives. */
+ * drawn round whatever it does. @shape, "round" or "rect" when not
+ * empty, is used in place of the one @action gives, for actions that
+ * give none too, and @label in place of its label: text, or one of
+ * @circle @cross @square @triangle @up @down @left @right. */
 bool input_overlay_draw_classify(const char *action, bool movable,
-      bool custom, const char *label, overlay_draw_t *out);
+      bool custom, const char *shape, const char *label,
+      overlay_draw_t *out);
 
 /* @img's pixels (ARGB, or RGBA as @img->supports_rgba says) made for
  * @draw. False when they could not be had. */

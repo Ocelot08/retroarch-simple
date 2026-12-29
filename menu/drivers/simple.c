@@ -2273,12 +2273,28 @@ static void simple_entry_rect(const simple_handle_t *sm, size_t i,
       *top += m->list_row * s;
 }
 
+static bool simple_prompt_on(const file_list_t *stack)
+{
+   return stack && stack->size > 1 && string_is_equal(
+         stack->list[stack->size - 1].label,
+         MENU_ENUM_LABEL_INFO_SCREEN_STR);
+}
+
+/* How deep the page is. A prompt is on the stack too, but it is over the
+ * page and not one of its own. */
+static size_t simple_page_depth(menu_list_t *menu_list)
+{
+   const file_list_t *stack = menu_list ? MENU_LIST_GET(menu_list, 0) : NULL;
+   return stack ? stack->size - (simple_prompt_on(stack) ? 1 : 0) : 0;
+}
+
 /* Pages scroll under the header: a drag follows the finger, a flick
  * carries on with the menu's own decaying acceleration, and a move by
  * buttons brings the selection into view. */
 static void simple_scroll(simple_handle_t *sm, const file_list_t *list,
       size_t selection, float bottom)
 {
+   menu_list_t *menu_list = menu_state_get_ptr()->entries.list;
    float top, h, max;
    float s      = sm->scale;
    float view_t = sm->m->list_top * s + sm->desc_h;
@@ -2371,6 +2387,9 @@ static void simple_scroll(simple_handle_t *sm, const file_list_t *list,
       }
    }
 
+   /* The page stays where it is under a prompt */
+   if (menu_list && simple_prompt_on(MENU_LIST_GET(menu_list, 0)))
+      sm->last_selection = selection;
    if (     selection != sm->last_selection
          && !sm->dragging && !sm->bouncing && size)
    {
@@ -4234,7 +4253,7 @@ static const char *simple_heading(const simple_handle_t *sm, size_t i)
 static void simple_check_open(simple_handle_t *sm, menu_list_t *menu_list,
       const file_list_t *list)
 {
-   size_t depth = menu_list ? MENU_LIST_GET_STACK_SIZE(menu_list, 0) : 0;
+   size_t depth = simple_page_depth(menu_list);
 
    if (depth != sm->open_depth)
    {
@@ -4535,7 +4554,7 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
    simple_set_page(sm, settings->uints.menu_layout == MENU_LAYOUT_SIMPLE);
    /* Systems' cards; the first takes focus when the page is opened, not
     * when it is come back to */
-   depth         = menu_list ? MENU_LIST_GET_STACK_SIZE(menu_list, 0) : 0;
+   depth         = simple_page_depth(menu_list);
    sm->card_from = size;
    sm->card_end  = size;
    for (i = 0; sm->systems && i < size; i++)
@@ -6409,14 +6428,14 @@ static void simple_frame(void *data, video_frame_info_t *video_info)
    /* A deeper or shallower page: the last frame's moves away, faded,
     * and this one comes in over it */
    {
-      menu_list_t *ml  = menu_st->entries.list;
-      file_list_t *stk = ml ? MENU_LIST_GET(ml, 0) : NULL;
-      size_t depth     = stk ? stk->size : 0;
+      size_t depth     = simple_page_depth(menu_list);
       retro_time_t now = cpu_features_get_time_usec();
       if (     sm->rec_have && sm->slide_depth && depth
             && depth != sm->slide_depth && !sm->cycle_still
             && now - sm->last_frame < 250000)
       {
+         simple_log("slide %u to %u", (unsigned)sm->slide_depth,
+               (unsigned)depth);
          sm->slide_on    = true;
          sm->slide_dir   = depth > sm->slide_depth ? 1 : -1;
          sm->slide_start = now;

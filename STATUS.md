@@ -44,6 +44,7 @@ Not pushed. Checked in the Mac build; the APK is built, not yet installed.
 - **In-game menu**: a softer fade over the game's picture, the name on one
   line, and the last options under More, which opens in place. Text over a
   bright picture has less contrast than before, by choice.
+- **Prompts** (Close Game and the like): the page under one stays still.
 - **Box Art** is on Games under More, and no longer in Systems.
 - **Quick Setup**: shorter copy; step 3 is "Cores for your games".
 

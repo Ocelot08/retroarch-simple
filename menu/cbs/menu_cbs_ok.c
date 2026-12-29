@@ -9650,6 +9650,13 @@ static const char *const simple_setup_bios[][3] = {
 static menu_simple_setup_t simple_setup;
 /* A scan begun by Quick Setup is running */
 static bool simple_setup_scanning;
+/* A scan has ended: its lists may be without a core */
+static bool simple_cores_due;
+
+void menu_cbs_simple_cores_due(void)
+{
+   simple_cores_due = true;
+}
 
 bool menu_cbs_simple_setup_core(unsigned i, const char **db,
       const char **core)
@@ -9852,9 +9859,124 @@ void menu_cbs_simple_setup_open(void)
    simple_setup_push(SIMPLE_SETUP_LAYOUT);
 }
 
+/* The installed core for the system @db: the suggested one, or the only
+ * one there is. NULL without, or with a choice to make. */
+static core_info_t *simple_core_for(core_info_list_t *cores, const char *db)
+{
+   size_t i, j;
+   const char *want  = NULL;
+   core_info_t *only = NULL;
+   unsigned found    = 0;
+
+   for (i = 0; i < ARRAY_SIZE(simple_setup_cores); i++)
+      if (string_is_equal(simple_setup_cores[i][0], db))
+         want = simple_setup_cores[i][1];
+   for (i = 0; i < cores->count; i++)
+   {
+      core_info_t *info = core_info_get(cores, i);
+      if (!info || !info->path || !info->display_name)
+         continue;
+      if (want)
+      {
+         size_t len       = strlen(want);
+         const char *file = path_basename(info->path);
+         if (     !strncmp(file, want, len)
+               && string_starts_with(file + len, "_libretro"))
+            return info;
+      }
+      for (j = 0; info->databases_list && j < info->databases_list->size; j++)
+         if (string_is_equal(info->databases_list->elems[j].data, db))
+         {
+            only = info;
+            found++;
+            break;
+         }
+   }
+   return found == 1 ? only : NULL;
+}
+
+/* Gives each system's list that has never had a core its own, so that its
+ * games start without asking. One set by hand is kept, and so is one set
+ * back to none, which is DETECT and not empty. */
+static void simple_cores_assign(core_info_list_t *cores)
+{
+   size_t i;
+   settings_t *settings     = config_get_ptr();
+   struct string_list *lpls = dir_list_new(
+         settings->paths.directory_playlist, "lpl",
+         false, false, false, false);
+
+   for (i = 0; lpls && i < lpls->size; i++)
+   {
+      char db[NAME_MAX_LENGTH];
+      playlist_config_t cfg;
+      const char *now;
+      const char *open_path;
+      core_info_t *info;
+      const char *path = lpls->elems[i].data;
+      playlist_t *open = playlist_get_cached();
+      playlist_t *pl   = NULL;
+
+      strlcpy(db, path_basename(path), sizeof(db));
+      path_remove_extension(db);
+      if (!(info = simple_core_for(cores, db)))
+         continue;
+
+      /* The list on screen is written back from memory */
+      open_path = open ? playlist_get_conf_path(open) : NULL;
+      if (open_path && string_is_equal(open_path, path))
+         pl = open;
+      else
+      {
+         memset(&cfg, 0, sizeof(cfg));
+         cfg.capacity            = COLLECTION_SIZE;
+         cfg.old_format          = settings->bools.playlist_use_old_format;
+         cfg.compress            = settings->bools.playlist_compression;
+         cfg.fuzzy_archive_match = settings->bools.playlist_fuzzy_archive_match;
+         playlist_config_set_path(&cfg, path);
+         playlist_config_set_base_content_directory(&cfg,
+               settings->bools.playlist_portable_paths
+               ? settings->paths.directory_menu_content : NULL);
+         pl = playlist_init(&cfg);
+      }
+      if (!pl)
+         continue;
+      now = playlist_get_default_core_path(pl);
+      if (playlist_size(pl) && (!now || !*now))
+      {
+         playlist_set_default_core_path(pl, info->path);
+         playlist_set_default_core_name(pl, info->display_name);
+         playlist_write_file(pl);
+      }
+      if (pl != open)
+         playlist_free(pl);
+   }
+   if (lpls)
+      dir_list_free(lpls);
+}
+
+/* After a scan, and when the installed cores change */
+static void simple_cores_poll(void)
+{
+   static core_info_list_t *last = NULL;
+   static size_t last_count      = 0;
+   core_info_list_t *cores       = NULL;
+
+   if (     simple_setup_scanning || !menu_driver_layout_simple()
+         || !core_info_get_list(&cores) || !cores || !cores->count)
+      return;
+   if (!simple_cores_due && cores == last && cores->count == last_count)
+      return;
+   simple_cores_due = false;
+   last             = cores;
+   last_count       = cores->count;
+   simple_cores_assign(cores);
+}
+
 /* The folder chosen in Android's picker, on the main thread */
 void menu_cbs_simple_setup_poll(void)
 {
+   simple_cores_poll();
 #if defined(ANDROID) && defined(HAVE_SAF)
    char dir[PATH_MAX_LENGTH];
    if (android_saf_setup_take(dir, sizeof(dir)))
@@ -10318,7 +10440,8 @@ static int action_ok_simple_more(const char *path,
          MENU_ENUM_LABEL_SIMPLE_SCREEN_MORE,
          MENU_ENUM_LABEL_SIMPLE_SOUND_MORE,
          MENU_ENUM_LABEL_SIMPLE_ACCOUNTS_MORE,
-         MENU_ENUM_LABEL_SIMPLE_GAMES_MORE
+         MENU_ENUM_LABEL_SIMPLE_GAMES_MORE,
+         MENU_ENUM_LABEL_SIMPLE_PLAYING_MORE
       };
       for (i = 0; i < ARRAY_SIZE(rows); i++)
          if (     menu_displaylist_simple_opens(rows[i])

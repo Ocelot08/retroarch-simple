@@ -1844,6 +1844,10 @@ MSG_HASH(
    "simple_games_more"
    )
 MSG_HASH(
+   MENU_ENUM_LABEL_SIMPLE_PLAYING_MORE,
+   "simple_playing_more"
+   )
+MSG_HASH(
    MENU_ENUM_LABEL_DEFERRED_SIMPLE_GAMES_MORE_LIST,
    "deferred_simple_games_more_list"
    )

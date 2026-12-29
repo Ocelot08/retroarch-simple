@@ -1390,6 +1390,7 @@ static bool simple_is_more(const char *label)
    return label && (
          string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_ALL_SETTINGS_STR)
       || string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_GAMES_MORE_STR)
+      || string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_PLAYING_MORE_STR)
       || string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_CONTROLS_MORE_STR)
       || string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SCREEN_MORE_STR)
       || string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SOUND_MORE_STR)
@@ -4188,20 +4189,8 @@ static void simple_find_heads(simple_handle_t *sm, const file_list_t *list)
    sm->heads    = 0;
    sm->head_h   = sm->m->list_row * 0.72f * sm->scale;
    sm->head_gap = SIMPLE_HEAD_GAP * sm->scale * (sm->gamepad ? 0.5f : 1.0f);
-   if (sm->playing && list)
-   {
-      /* What is under Close Game is the rest of the Quick Menu */
-      for (i = 0; i + 1 < list->size; i++)
-         if (string_is_equal(list->list[i].label,
-                  MENU_ENUM_LABEL_CLOSE_CONTENT_STR))
-         {
-            sm->heads        = 1;
-            sm->head_row[0]  = i + 1;
-            sm->head_name[0] = MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_MORE_OPTIONS;
-            break;
-         }
+   if (sm->playing)
       return;
-   }
    if (sm->add_page && list && list->size > 1)
    {
       sm->heads        = 1;
@@ -5430,18 +5419,33 @@ static size_t simple_band_pick(const char *before, const char *name)
    return hash % (sizeof(simple_band) / sizeof(simple_band[0]));
 }
 
-/* The Game menu's header: the paused game's own picture, under the page's
- * grey: enough for 4.5:1 over a white picture, or a black one in Light
- * Mode, behind the top line and from the label down. Where no picture is
- * behind it, a game's colours. */
+/* The Game menu's header: the paused game's own picture, which goes into
+ * the page's grey a little at a time, and at the top line less so. Where
+ * no picture is behind it, a game's colours. */
+#define SIMPLE_PLAY_STEPS 24
+static float simple_ease(float t)
+{
+   if (t <= 0.0f)
+      return 0.0f;
+   return t >= 1.0f ? 1.0f : t * t * (3.0f - 2.0f * t);
+}
+
+static uint32_t simple_play_shade(float t)
+{
+   float top  = 0.6f * (1.0f - simple_ease(t / 0.55f));
+   float page = simple_ease((t - 0.2f) / 0.8f);
+   return (SIMPLE_COL_BG & 0xFFFFFF00)
+      | (uint32_t)((1.0f - (1.0f - top) * (1.0f - page)) * 255.0f + 0.5f);
+}
+
 static void simple_draw_playing(simple_handle_t *sm,
       gfx_display_t *p_disp, void *userdata, unsigned dims)
 {
    char title[NAME_MAX_LENGTH];
    char fitted[NAME_MAX_LENGTH];
    char note[sizeof(sm->core_note)];
-   char text[NAME_MAX_LENGTH * 2];
-   char *tags, *nl;
+   char *tags;
+   unsigned i;
    float s        = sm->scale;
    float x        = SIMPLE_GUTTER * s;
    float room     = sm->box_w - 2.0f * x;
@@ -5453,19 +5457,10 @@ static void simple_draw_playing(simple_handle_t *sm,
    float title_y  = small ? sm->m->cont_title_y * s
       : SIMPLE_PLAY_TITLE * s + low;
    float line     = s < 1.0f ? 1.0f : s;
-   float top      = (float)(int)((sm->m->header_y + 9.0f) * s);
-   float dark     = 0.0f;
-   uint32_t clear = SIMPLE_COL_BG & 0xFFFFFF00;
-   uint32_t most  = clear | (simple_pal == &simple_light ? 0xFF : 0xE6);
 
    strlcpy(title, sm->run_title, sizeof(title));
    if ((tags = strstr(title, " (")) && tags != title)
       *tags = '\0';
-   text[0] = '\0';
-   nl      = NULL;
-   if (!small && simple_wrap(sm, SIMPLE_FONT_TITLE, title, room, text,
-            sizeof(text)) > 1 && (nl = strchr(text, '\n')))
-      label_y -= sm->m->font[SIMPLE_FONT_TITLE] * 1.05f * s;
 
    if (!sm->run_behind)
    {
@@ -5484,15 +5479,15 @@ static void simple_draw_playing(simple_handle_t *sm,
       simple_quad(sm, p_disp, userdata, dims, 0.0f, 0.0f, sm->box_w, h,
             simple_fade(SIMPLE_COL_BG, t * t));
    }
-   dark = (float)(int)(label_y - (small ? 8.0f : 12.0f) * s);
-   simple_quad(sm, p_disp, userdata, dims, 0.0f, 0.0f, sm->box_w, top,
-         clear | 0xB3);
-   simple_grad_quad(sm, p_disp, userdata, dims, top, 40.0f * s,
-         clear | 0xB3, clear | 0xB3, clear, clear);
-   simple_grad_quad(sm, p_disp, userdata, dims, top, dark - top,
-         clear, clear, most, most);
-   simple_grad_quad(sm, p_disp, userdata, dims, dark, h - dark,
-         most, most, SIMPLE_COL_BG, SIMPLE_COL_BG);
+   for (i = 0; i < SIMPLE_PLAY_STEPS; i++)
+   {
+      float y0    = (float)(int)(h * i / SIMPLE_PLAY_STEPS);
+      float y1    = (float)(int)(h * (i + 1) / SIMPLE_PLAY_STEPS);
+      uint32_t c0 = simple_play_shade((float)i / SIMPLE_PLAY_STEPS);
+      uint32_t c1 = simple_play_shade((float)(i + 1) / SIMPLE_PLAY_STEPS);
+      simple_grad_quad(sm, p_disp, userdata, dims, y0, y1 - y0,
+            c0, c0, c1, c1);
+   }
 
    simple_note(sm, "NOW PLAYING", x, label_y, dims, sm->accent,
          TEXT_ALIGN_LEFT);
@@ -5504,22 +5499,8 @@ static void simple_draw_playing(simple_handle_t *sm,
       simple_note(sm, note, sm->box_w - x, label_y, dims, SIMPLE_COL_FG,
             TEXT_ALIGN_RIGHT);
    }
-   if (nl)
-   {
-      char *q;
-      *nl = '\0';
-      simple_text(sm, SIMPLE_FONT_TITLE, text, x,
-            title_y - sm->m->font[SIMPLE_FONT_TITLE] * 1.05f * s, dims,
-            SIMPLE_COL_FG, TEXT_ALIGN_LEFT);
-      for (q = nl + 1; *q; q++)
-         if (*q == '\n')
-            *q = ' ';
-      simple_fit(sm, SIMPLE_FONT_TITLE, nl + 1, room, fitted,
-            sizeof(fitted));
-   }
-   else
-      simple_fit(sm, SIMPLE_FONT_TITLE, title, room, fitted,
-            sizeof(fitted));
+   /* One line, cut short, as on Home */
+   simple_fit(sm, SIMPLE_FONT_TITLE, title, room, fitted, sizeof(fitted));
    simple_text(sm, SIMPLE_FONT_TITLE, fitted, x, title_y, dims,
          SIMPLE_COL_FG, TEXT_ALIGN_LEFT);
    simple_quad(sm, p_disp, userdata, dims, x, h, room, line,

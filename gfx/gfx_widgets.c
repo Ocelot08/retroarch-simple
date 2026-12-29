@@ -2895,8 +2895,11 @@ static void gfx_widgets_frame_state(void *data)
             true);
    }
 
-   /* Indicators */
-   if (widgets_is_paused)
+   /* Indicators. The overlay layout editor always pauses, and its bar
+    * is where the pause icon goes. */
+   if (     widgets_is_paused
+         && !(p_dispwidget->overlay_bar_drawn.flags
+            & GFX_OVERLAY_BAR_FLAG_SHOWN))
       top_right_x_advance -= gfx_widgets_draw_indicator(
             p_dispwidget,
             p_disp,

@@ -920,6 +920,7 @@ typedef struct
    unsigned step;                   /* of 4 */
    unsigned cores;                  /* to download */
    bool cards;                      /* the first two rows are */
+   bool have;                       /* every system has its core */
 } menu_simple_setup_t;
 
 /* Reads the page for @step, "" for the first; get() is the last read */

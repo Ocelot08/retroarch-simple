@@ -22,8 +22,9 @@ first start on a phone with no RetroArch files has not been tried.
 
 Quick Setup was run through on the phone (29 Dec) with cores already
 installed: it scanned 1,909 files, found the same 370 games in 10 systems,
-and changed no list. Its Cores step still says "I'll do it later" when there
-is nothing to download. Downloading cores from it was not tried.
+and changed no list. With every core already there, its Cores step says
+"Continue" in place of "I'll do it later" (after 0.1.0). Downloading cores
+from it was not tried.
 
 ## Done on the night of 28 to 29 Dec
 

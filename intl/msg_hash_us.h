@@ -33810,6 +33810,10 @@ MSG_HASH(
    "I’ll do it later"
    )
 MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_NEXT,
+   "Continue"
+   )
+MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_BIOS,
    "Got it"
    )

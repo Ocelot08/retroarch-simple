@@ -10522,6 +10522,10 @@ static unsigned menu_displaylist_simple_setup(file_list_t *list,
                      MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_CORES),
                   page->cores);
       }
+      else if (rows[i].label == MENU_ENUM_LABEL_SIMPLE_SETUP_LATER
+            && page->have)
+         strlcpy(word, msg_hash_to_str(
+                  MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_NEXT), sizeof(word));
       if (menu_entries_append(list, word, msg_hash_to_str(rows[i].label),
                rows[i].label, MENU_SETTING_ACTION, 0, 0, NULL))
          count++;

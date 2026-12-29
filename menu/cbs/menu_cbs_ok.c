@@ -10246,6 +10246,7 @@ static void simple_setup_page_cores(const simple_setup_system_t *sys,
          snprintf(note, sizeof(note), "%u cores", sys[i].cores);
       simple_setup_line(sys[i].db, note);
    }
+   page->have = !page->lines;
    if (count == 1)
       strlcpy(page->copy, page->lines ? SETUP_STR(COPY_CORES_ONE)
             : SETUP_STR(COPY_HAVE_ONE), sizeof(page->copy));

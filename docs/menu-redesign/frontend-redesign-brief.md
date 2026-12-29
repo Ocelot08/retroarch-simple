@@ -2,7 +2,7 @@
 
 ## Context
 
-- **Repo:** https://github.com/Ocelot08/retroarch-nl-custom, a fork of RetroArch for Android phones used in portrait (tested on a Galaxy S24). Package `com.retroarch.custom`, app name "RetroArch Custom".
+- **Repo:** https://github.com/Ocelot08/retroarch-simple, a fork of RetroArch for Android phones used in portrait (tested on a Galaxy S24). Package `com.retroarch.custom`, app name "RetroArch Custom".
 - **Branches:**
   - `merge-upstream` is the current work: the fork plus a merge of upstream RetroArch.
   - `custom` is waiting to be fast-forwarded to it once the last test APK checks out.

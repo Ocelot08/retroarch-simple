@@ -47,7 +47,7 @@ Work inside WSL (Ubuntu), in the Linux file system (`~/src`), not under
 
 ```
 git clone --filter=blob:none -b claude/nice-johnson-2sqx2f \
-  https://github.com/Ocelot08/retroarch-nl-custom.git ~/src/retroarch-nl-custom
+  https://github.com/Ocelot08/retroarch-simple.git ~/src/retroarch-nl-custom
 ```
 
 The full history is very large (about 28 GB); `--filter=blob:none`

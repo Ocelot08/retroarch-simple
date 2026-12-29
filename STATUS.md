@@ -12,7 +12,7 @@ menu, Light Mode, and Gamepad Mode.
 ## Done on the night of 28 to 29 Dec
 
 Pushed 29 Dec. Checked in a Mac build against the build before. On
-the phone (29 Dec, RA TESTER), `test_simple_menu.sh` passes: Home, Settings,
+the phone (29 Dec, RetroArch Simple), `test_simple_menu.sh` passes: Home, Settings,
 Help, Quick Setup's first step and Cancel, Games, Add Folder, Downloads with
 More open, Interface, and Gamepad Mode with the touch gamepad.
 
@@ -34,7 +34,7 @@ More open, Interface, and Gamepad Mode with the touch gamepad.
 
 ## Done on the day of 29 Dec
 
-Pushed 29 Dec. Checked in the Mac build, and on the phone (RA TESTER): the
+Pushed 29 Dec. Checked in the Mac build, and on the phone (RetroArch Simple): the
 menu, a game's menu, the layout editor (left with Cancel) and Close Game.
 
 - **Cores for playlists**: in Simple, a system's playlist with no core gets

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Scripted check of the RA TESTER app (-PsimpleMenuTest) on a phone over adb.
+# Scripted check of the RetroArch Simple app (-PsimpleMenuTest) on a phone over adb.
 # Finds rows by name from the driver's RASimple log lines, taps them, checks
 # the page that opens and saves a screenshot per step: Home, Settings, Help,
 # Quick Setup, Games, Downloads, and Gamepad Mode from Settings > Interface.

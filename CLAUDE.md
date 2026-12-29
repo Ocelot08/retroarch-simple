@@ -1,8 +1,9 @@
 @AGENTS.md
 
-# This fork: RetroArch Custom and the Simple menu
+# This fork: RetroArch Simple
 
-A personal fork of RetroArch, built for Android as "RetroArch Custom". Since
+A personal fork of RetroArch, built for Android as "RetroArch Custom" and, with
+the redesigned menu, "RetroArch Simple". Since
 10 Nov 2026 the work has been a redesign of the menu for phones: a new menu
 driver, `simple` (`menu/drivers/simple.c`), and a Simple layout of short,
 plainly named lists (`menu/menu_displaylist.c`, `menu/cbs/menu_cbs_ok.c`).
@@ -127,10 +128,10 @@ The designs are in Nick's Figma file "Testing-MCP", on the Retroarch page
 - `~/.android/ra-tester.keystore`: the debug key test builds are signed
   with, so each build installs over the last. Without it a build falls
   back to the machine's own debug key and will not install over the
-  phone's RA TESTER. Never commit it.
+  phone's RetroArch Simple. Never commit it.
 - Two uncommitted changes on the Mac, kept out on purpose until Nick
   decides: `configuration.c` (a controller fix, not yet tested in a game)
   and `pkg/android/phoenix/simple_fonts/WorkSans-Light.ttf` (a larger dot
   under letters such as ệ). Bring them over as files if wanted.
-- The phone keeps RA TESTER's data in `RA_TESTER` in its storage; nothing
+- The phone keeps RetroArch Simple's data in `RA_TESTER` in its storage; nothing
   of it is on the computer.

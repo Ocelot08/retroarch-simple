@@ -1,4 +1,4 @@
-# RetroArch Custom
+# RetroArch Simple
 
 > **Disclaimer:** this fork was made with [Claude Code](https://claude.com/claude-code),
 > Anthropic's AI coding tool. Its changes to RetroArch were written by
@@ -156,6 +156,8 @@ preset: in core and game overrides (`input_overlay`).
 
 - Installs as **RetroArch Custom** (`com.retroarch.custom`), alongside
   the Play Store builds.
+- Built with `-PsimpleMenuTest`, it is **RetroArch Simple**, a second app
+  with a violet icon that starts in the redesigned menu.
 - RGUI is the default menu, with the bundled **Highlighter** theme
   (**My Theme** is also included), without the menu border.
 - The touch controls stay shown over the menu.

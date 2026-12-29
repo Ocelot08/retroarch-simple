@@ -26,22 +26,20 @@ Test APKs are labelled with what they test, so they can be told apart.
 - RGUI test: "RetroArch Custom (RGUI test)", for the Simple layout in
   RGUI. The Simple layout is turned on in Settings › User Interface ›
   Menu Layout.
-- Simple test: "RetroArch Simple" (called "RA TESTER" until 29 Dec 2026),
-  with the logo in the menu's violet (#9A8FD0), for
-  the simple menu driver. Built with
+- "RetroArch Simple" (a separate test app, "RA TESTER", until 29 Dec 2026):
+  the app itself, with the logo in the menu's violet (#9A8FD0). Built with
 
   ```
   cd pkg/android/phoenix
   sh bundle_assets.sh
-  ./gradlew -PsimpleMenuTest assembleCustomDebug
+  ./gradlew assembleCustomDebug
   ```
 
-  `-PsimpleMenuTest` gives the app its own id (`com.retroarch.custom.simpletest`),
-  so it installs beside RetroArch Custom, and makes it start in the
-  simple driver with the Simple layout. Its name and violet icon come
-  from `resValue` and `res-tester/`, used only with this switch. The
-  violet icon shows on Android 8 and later; older versions show the
-  normal one.
+  It starts in the simple driver with the Simple layout. It keeps the id
+  the test app had, `com.retroarch.custom.simpletest`, so it installs over
+  it. "RetroArch Custom" (`com.retroarch.custom`) is no longer built. The
+  violet icon shows on Android 8 and later; older versions show the normal
+  one.
 
   Test builds are signed with `~/.android/ra-tester.keystore`, a debug
   key kept outside the repository (another path can be given with
@@ -50,12 +48,11 @@ Test APKs are labelled with what they test, so they can be told apart.
   it, a build falls back to the machine's own debug key and says so.
   No signing key is in the repository.
 
-  RetroArch Simple keeps its saves, states, playlists, core settings, system
-  files, screenshots and the rest in `RA_TESTER` in the phone's storage
-  (`ANDROID_USER_DIR` in `platform_unix.c`), where other builds use
-  `RetroArch`. Deleting that folder and uninstalling the app removes all
-  of it. One installed before this has the old folders in its
-  `retroarch.cfg`, which must be changed there once.
+  Its saves, states, playlists, core settings, system files, screenshots
+  and the rest are in `RetroArch` in the phone's storage
+  (`ANDROID_USER_DIR` in `platform_unix.c`). An app installed before 29 Dec
+  2026 has `RA_TESTER` in its `retroarch.cfg`, which must be changed there
+  once.
 
   To check a build on a phone over USB, with the screen unlocked:
 

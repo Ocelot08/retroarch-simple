@@ -154,11 +154,9 @@ preset: in core and game overrides (`input_overlay`).
 
 ### Android defaults
 
-- Installs as **RetroArch Custom** (`com.retroarch.custom`), alongside
-  the Play Store builds.
-- Built with `-PsimpleMenuTest`, it is **RetroArch Simple**, a second app
-  with a violet icon that starts in the redesigned menu.
-- RGUI is the default menu, with the bundled **Highlighter** theme
+- Installs as **RetroArch Simple** (`com.retroarch.custom.simpletest`), with
+  a violet icon, alongside the Play Store builds.
+- The redesigned Simple menu is the default. RGUI has the bundled **Highlighter** theme
   (**My Theme** is also included), without the menu border.
 - The touch controls stay shown over the menu.
 - A game starts on the built-in gamepad of its system, if there is one,

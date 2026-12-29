@@ -2,7 +2,7 @@
 # Scripted check of the RA TESTER app (-PsimpleMenuTest) on a phone over adb.
 # Finds rows by name from the driver's RASimple log lines, taps them, checks
 # the page that opens and saves a screenshot per step: Home, Settings, Help,
-# and Gamepad Mode from Settings > Interface.
+# Quick Setup, Games, Downloads, and Gamepad Mode from Settings > Interface.
 # Usage: test_simple_menu.sh [screenshot dir]
 # Needs USB debugging and the screen unlocked. Never starts a game or quits.
 set -u
@@ -191,7 +191,10 @@ wait_rows() {
 tap_back() {
    wait_rows || return 1
    first=$(log_lines | awk '/^page /{f=""} /^row / && f=="" {split($3, r, /[=-]/); f=r[2]} END{print f}')
-   tap_at $((SCREEN_W / 4)) $((first * 6 / 10 + $(offset_y)))
+   # Under a page title the first row is lower, but the back line is not
+   y=$((first * 6 / 10))
+   [ "$y" -gt $((48 * DENSITY / 160)) ] && y=$((48 * DENSITY / 160))
+   tap_at $((SCREEN_W / 4)) $((y + $(offset_y)))
 }
 
 # The default touch gamepad, as fractions of the screen
@@ -213,6 +216,7 @@ pad() {
 set -- $(screen_size)
 SCREEN_W=$1
 SCREEN_H=$2
+DENSITY=$("$ADB" shell wm density | sed -n 's/.*density: \([0-9]*\).*/\1/p' | tail -n 1)
 SWAP=$("$ADB" shell cat "$CFG" 2>/dev/null | sed -n 's/^menu_swap_ok_cancel_buttons = "\(.*\)"/\1/p')
 if [ "$SWAP" = "true" ]; then OK_BTN=b; BACK_BTN=a; else OK_BTN=a; BACK_BTN=b; fi
 
@@ -264,9 +268,33 @@ n=$(log_count); tap_row Help && wait_for "$n" '^page "Help"'
 check $? "Tap Help opens Help"
 shot help
 wait_rows
-[ -n "$(row_y "Switch to Classic Menu")" ]
-check $? "Help has Switch to Classic Menu"
+n=$(log_count); tap_row "Quick Setup" && wait_for "$n" '^page "Quick Setup"'
+check $? "Help > Quick Setup opens"
+shot quick-setup
+n=$(log_count); tap_row "Cancel Quick Setup" && wait_for "$n" '^page "Home"'
+check $? "Cancel Quick Setup returns Home"
+
+# Only pages that need no download: not Cores, System Files and the like
+n=$(log_count); tap_row Games && wait_for "$n" '^page "Games"'
+check $? "Tap Games opens Games"
+shot games
+n=$(log_count); tap_row "Add Folder" && wait_for "$n" '^page "Import Content"'
+check $? "Games > Add Folder opens"
+shot add-folder
+n=$(log_count); tap_back; wait_for "$n" '^page "Games"'
+check $? "Back from Add Folder returns to Games"
 n=$(log_count); tap_back; wait_for "$n" '^page "Home"'
+
+n=$(log_count); tap_row Downloads && wait_for "$n" '^page "Downloads"'
+check $? "Tap Downloads opens Downloads"
+shot downloads
+n=$(log_count); tap_row "More Downloads" && wait_for "$n" '^page "Downloads"'
+wait_rows
+[ -n "$(row_y "System Files")" ]
+check $? "More Downloads opens in place, with System Files"
+shot downloads-more
+n=$(log_count); tap_back; wait_for "$n" '^page "Home"'
+check $? "Back from Downloads returns Home"
 
 n=$(log_count); tap_row Settings && wait_for "$n" '^page "Settings"'
 n=$(log_count); tap_row Interface && wait_for "$n" '^page "Interface"'

@@ -26,7 +26,8 @@ Test APKs are labelled with what they test, so they can be told apart.
 - RGUI test: "RetroArch Custom (RGUI test)", for the Simple layout in
   RGUI. The Simple layout is turned on in Settings › User Interface ›
   Menu Layout.
-- Simple test: "RA TESTER", with the logo in orange (#F59F00), for
+- Simple test: "RetroArch Simple" (called "RA TESTER" until 29 Dec 2026),
+  with the logo in the menu's violet (#9A8FD0), for
   the simple menu driver. Built with
 
   ```
@@ -37,9 +38,9 @@ Test APKs are labelled with what they test, so they can be told apart.
 
   `-PsimpleMenuTest` gives the app its own id (`com.retroarch.custom.simpletest`),
   so it installs beside RetroArch Custom, and makes it start in the
-  simple driver with the Simple layout. Its name and orange icon come
+  simple driver with the Simple layout. Its name and violet icon come
   from `resValue` and `res-tester/`, used only with this switch. The
-  orange icon shows on Android 8 and later; older versions show the
+  violet icon shows on Android 8 and later; older versions show the
   normal one.
 
   Test builds are signed with `~/.android/ra-tester.keystore`, a debug
@@ -49,11 +50,11 @@ Test APKs are labelled with what they test, so they can be told apart.
   it, a build falls back to the machine's own debug key and says so.
   No signing key is in the repository.
 
-  RA TESTER keeps its saves, states, playlists, core settings, system
+  RetroArch Simple keeps its saves, states, playlists, core settings, system
   files, screenshots and the rest in `RA_TESTER` in the phone's storage
   (`ANDROID_USER_DIR` in `platform_unix.c`), where other builds use
   `RetroArch`. Deleting that folder and uninstalling the app removes all
-  of it. An RA TESTER installed before this has the old folders in its
+  of it. One installed before this has the old folders in its
   `retroarch.cfg`, which must be changed there once.
 
   To check a build on a phone over USB, with the screen unlocked:

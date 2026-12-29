@@ -335,7 +335,60 @@ static bool input_overlay_builtin_pack(unsigned i, char *s, size_t len);
 /* The gamepads every build has, made from the overlays
  * input_overlay_builtin_pack() names */
 static const char *input_overlay_builtin_profiles[] = {
-   "Default", "Nintendo DS", "Nintendo 3DS" };
+   "Default",
+   "Nintendo DS",
+   "Nintendo 3DS",
+   "Game Boy",
+   "Game Boy Advance",
+   "NES",
+   "SNES",
+   "Nintendo 64",
+   "GameCube",
+   "Genesis",
+   "Genesis 6-Button",
+   "Saturn",
+   "Dreamcast",
+   "Master System & Game Gear",
+   "PlayStation",
+   "PSP",
+   "PC Engine",
+   "Neo Geo",
+   "Neo Geo Pocket",
+   "Arcade" };
+
+/* The systems each is for, by their playlists' names, the overlay it
+ * is made from being the first's (system_overlays/make_overlays.py).
+ * Content of theirs starts on it (input_overlay_gamepad_path). */
+static const char *input_overlay_builtin_systems[
+      ARRAY_SIZE(input_overlay_builtin_profiles)] = {
+   "",
+   "Nintendo - Nintendo DS|Nintendo - Nintendo DSi",
+   "Nintendo - Nintendo 3DS",
+   "Nintendo - Game Boy|Nintendo - Game Boy Color",
+   "Nintendo - Game Boy Advance",
+   "Nintendo - Nintendo Entertainment System"
+      "|Nintendo - Family Computer Disk System",
+   "Nintendo - Super Nintendo Entertainment System"
+      "|Nintendo - Satellaview|Nintendo - Sufami Turbo",
+   "Nintendo - Nintendo 64|Nintendo - Nintendo 64DD",
+   "Nintendo - GameCube",
+   "Sega - Mega Drive - Genesis|Sega - 32X|Sega - Mega-CD - Sega CD",
+   /* Chosen by hand: most games have three buttons */
+   "Sega - Mega Drive - Genesis (6-Button)",
+   "Sega - Saturn",
+   "Sega - Dreamcast",
+   "Sega - Master System - Mark III|Sega - Game Gear|Sega - SG-1000",
+   "Sony - PlayStation|Sony - PlayStation 2",
+   "Sony - PlayStation Portable|Sony - PlayStation Portable (PSN)",
+   "NEC - PC Engine - TurboGrafx 16|NEC - PC Engine CD - TurboGrafx-CD"
+      "|NEC - PC Engine SuperGrafx",
+   "SNK - Neo Geo|SNK - Neo Geo CD",
+   "SNK - Neo Geo Pocket|SNK - Neo Geo Pocket Color",
+   "FBNeo - Arcade Games|MAME|MAME 2000|MAME 2003|MAME 2003-Plus"
+      "|MAME 2010|MAME 2015|MAME 2016|HBMAME" };
+
+/* How many were made before .made said which */
+#define OVERLAY_PROFILE_FIRST_BUILTINS 3
 
 /* What the first was called before, which overrides and custom buttons
  * may still name */
@@ -1959,6 +2012,8 @@ static size_t input_overlay_layout_desc_name(const struct overlay_desc *desc,
    if (desc->custom)
       return snprintf(s, len, msg_hash_to_str(MSG_OVERLAY_CONTROL_CUSTOM),
             desc->custom_label);
+   if (*desc->control_name)
+      return strlcpy(s, desc->control_name, len);
    if (desc->type == OVERLAY_TYPE_KEYBOARD)
       return strlcpy(s, msg_hash_to_str(MSG_OVERLAY_CONTROL_KEY), len);
    if (     BIT256_GET(desc->button_mask, RARCH_OVERLAY_NEXT)
@@ -1987,6 +2042,12 @@ static size_t input_overlay_layout_name(const struct overlay *page,
    const struct overlay_desc *named = NULL;
 
    *s = '\0';
+   /* One of its buttons added alone is not called by the control */
+   for (d = 0; d < page->size; d++)
+      if (     page->descs[d].layout_group == group
+            && !page->descs[d].layout_added
+            && *page->descs[d].control_group)
+         return strlcpy(s, page->descs[d].control_group, len);
    for (d = 0; d < page->size; d++)
    {
       const struct overlay_desc *desc = &page->descs[d];
@@ -2430,9 +2491,9 @@ void input_overlay_gamepad_session_end(void)
 /* The gamepad to show: the one chosen for the content (Load Gamepad, or
  * an override's overlay preset), else the one for all content, which is
  * the preset when that is a gamepad and otherwise the one made from
- * @pack, the overlay RetroArch would pick. A system's own overlay, as
- * Autoload Preferred Overlay picks, is not taken: a system's gamepad is
- * chosen by an override like any other. */
+ * @pack, the overlay RetroArch would pick. While that for all content is
+ * Default, a system with a gamepad of its own starts on that, found as
+ * Autoload Preferred Overlay finds a system's overlay and off with it. */
 /* @path, or Default's where it names Main, as it was called */
 static const char *input_overlay_profile_renamed(const char *path)
 {
@@ -2451,6 +2512,21 @@ static const char *input_overlay_profile_renamed(const char *path)
    return renamed;
 }
 
+/* Whether @preset is Default, or what Default is made from, or none */
+static bool input_overlay_preset_is_default(const char *preset)
+{
+   char name[NAME_MAX_LENGTH];
+   if (!preset || !*preset)
+      return true;
+   if (!input_overlay_is_profile(preset))
+      preset = input_overlay_profile_for(preset);
+   if (!input_overlay_is_profile(preset))
+      return false;
+   strlcpy(name, path_basename(preset), sizeof(name));
+   path_remove_extension(name);
+   return string_is_equal(name, input_overlay_builtin_profiles[0]);
+}
+
 const char *input_overlay_gamepad_path(const char *pack)
 {
    const char *preset = input_overlay_profile_renamed(
@@ -2460,6 +2536,13 @@ const char *input_overlay_gamepad_path(const char *pack)
 
    if (*chosen && path_is_valid(chosen))
       return chosen;
+   if (     pack && strstr(pack, SYSTEM_OVERLAY_DIR)
+         && input_overlay_preset_is_default(preset))
+   {
+      const char *system = input_overlay_profile_for(pack);
+      if (system && input_overlay_is_profile(system))
+         return system;
+   }
    if (input_overlay_is_profile(preset) && path_is_valid(preset))
       return preset;
    if (pack && strstr(pack, SYSTEM_OVERLAY_DIR))
@@ -2611,14 +2694,30 @@ bool input_overlay_layout_filled_toggle(void)
          ol->filled ? "outline" : "filled");
 }
 
-/* Default back as it comes, and the gamepad for all content; a built-in
- * gamepad deleted, back too */
+/* The built-in gamepad shown, other than Default, or 0 */
+static unsigned input_overlay_builtin_shown(void)
+{
+   char name[NAME_MAX_LENGTH];
+   int i = input_overlay_layout_profile_current(name, sizeof(name))
+      ? input_overlay_builtin_profile_find(name) : 0;
+   return i > 0 ? (unsigned)i : 0;
+}
+
+bool input_overlay_layout_reset_shown(void)
+{
+   return input_overlay_builtin_shown() != 0;
+}
+
+/* A system's gamepad shown, back as it comes. Else Default, and the
+ * gamepad for all content. A built-in gamepad deleted, back too. */
 void input_overlay_layout_reset(void)
 {
    unsigned i;
    char path[PATH_MAX_LENGTH];
    settings_t *settings = config_get_ptr();
    const char *_msg     = msg_hash_to_str(MSG_OVERLAY_LAYOUT_RESET);
+   unsigned shown       = input_overlay_builtin_shown();
+   char text[NAME_MAX_LENGTH + 32];
 
    input_overlay_edit_finish(input_driver_st.overlay_ptr, false);
 
@@ -2629,15 +2728,25 @@ void input_overlay_layout_reset(void)
       if (*path && !path_is_valid(path))
          input_overlay_builtin_profile_reset(i);
    }
-   input_overlay_builtin_profile_reset(0);
+   input_overlay_builtin_profile_reset(shown);
 
-   input_overlay_profile_file(path, sizeof(path),
-         input_overlay_builtin_profiles[0]);
-   configuration_set_string(settings, settings->paths.path_overlay, path);
-   /* Not taken back when the content running closes */
-   if (input_overlay_gamepad_temp)
-      strlcpy(input_overlay_gamepad_prev, path,
-            sizeof(input_overlay_gamepad_prev));
+   if (shown)
+   {
+      snprintf(text, sizeof(text),
+            msg_hash_to_str(MSG_OVERLAY_LAYOUT_RESET_SHOWN),
+            input_overlay_builtin_profiles[shown]);
+      _msg = text;
+   }
+   else
+   {
+      input_overlay_profile_file(path, sizeof(path),
+            input_overlay_builtin_profiles[0]);
+      configuration_set_string(settings, settings->paths.path_overlay, path);
+      /* Not taken back when the content running closes */
+      if (input_overlay_gamepad_temp)
+         strlcpy(input_overlay_gamepad_prev, path,
+               sizeof(input_overlay_gamepad_prev));
+   }
 
    input_overlay_layout_reload(input_overlay_layout_target());
 
@@ -2733,10 +2842,11 @@ static bool input_overlay_builtin_pack(unsigned i, char *s, size_t len)
    else if (i < ARRAY_SIZE(input_overlay_builtin_profiles))
    {
       char name[NAME_MAX_LENGTH];
+      const char *systems = input_overlay_builtin_systems[i];
       fill_pathname_expand_special(dir, settings->paths.directory_overlay,
             sizeof(dir));
-      snprintf(name, sizeof(name), "%s/Nintendo - %s.cfg",
-            SYSTEM_OVERLAY_DIR, input_overlay_builtin_profiles[i]);
+      snprintf(name, sizeof(name), "%s/%.*s.cfg", SYSTEM_OVERLAY_DIR,
+            (int)strcspn(systems, "|"), systems);
       fill_pathname_join_special(s, dir, name, len);
    }
    return *s && path_is_valid(s);
@@ -2951,6 +3061,21 @@ static bool input_overlay_profile_make(const char *out, const char *pack,
    return ret;
 }
 
+/* Whether @name is a line of @made */
+static bool input_overlay_made_has(const char *made, const char *name)
+{
+   size_t len = strlen(name);
+   while (*made)
+   {
+      size_t n = strcspn(made, "\r\n");
+      if (n == len && !strncmp(made, name, len))
+         return true;
+      made += n;
+      made += strspn(made, "\r\n");
+   }
+   return false;
+}
+
 /* The built-in profiles, made the first time from their overlays with
  * the layouts the user had for them before profiles; and the layouts
  * the user had for a core or content, as profiles of their own chosen
@@ -2963,10 +3088,16 @@ static void input_overlay_profiles_ensure(void)
    char dir[DIR_MAX_LENGTH];
    char layouts[DIR_MAX_LENGTH];
    static bool checked = false;
+   char *made          = NULL;
+   int64_t made_len    = 0;
+   bool first          = false;
+   bool all            = true;
+   bool more           = false;
+   char now[1024];
+   size_t _len         = 0;
 
    if (checked)
       return;
-   checked = true;
    input_overlay_profiles_dir(dir, sizeof(dir));
    /* Main, by its name now */
    {
@@ -2979,7 +3110,10 @@ static void input_overlay_profiles_ensure(void)
          filestream_rename(old_path, path);
    }
    fill_pathname_join_special(path, dir, ".made", sizeof(path));
-   if (path_is_valid(path))
+   /* Those made, a line each, so that later ones are made too but one
+    * deleted is not again; empty from when there were only the first */
+   first = !path_is_valid(path);
+   if (!first && !filestream_read_file(path, (void**)&made, &made_len))
       return;
 
    fill_pathname_application_special(layouts, sizeof(layouts),
@@ -2994,15 +3128,37 @@ static void input_overlay_profiles_ensure(void)
       const char *layers[1];
       struct string_list *cores;
 
-      if (!input_overlay_builtin_pack(i, pack, sizeof(pack)))
+      if (    !first
+            && (made_len > 0
+               ? input_overlay_made_has(made, input_overlay_builtin_profiles[i])
+               : i < OVERLAY_PROFILE_FIRST_BUILTINS))
+      {
+         _len += snprintf(now + _len, sizeof(now) - _len, "%s\n",
+               input_overlay_builtin_profiles[i]);
          continue;
+      }
+      /* Its overlay may still be on its way from the app */
+      if (!input_overlay_builtin_pack(i, pack, sizeof(pack)))
+      {
+         all = false;
+         continue;
+      }
       input_overlay_profile_file(out, sizeof(out),
             input_overlay_builtin_profiles[i]);
       fill_pathname_join_special(layer, layouts, path_basename(pack),
             sizeof(layer));
       layers[0] = layer;
-      if (!path_is_valid(out))
-         input_overlay_profile_make(out, pack, layers, 1);
+      if (     !path_is_valid(out)
+            && !input_overlay_profile_make(out, pack, layers, 1))
+      {
+         all = false;
+         continue;
+      }
+      more  = true;
+      _len += snprintf(now + _len, sizeof(now) - _len, "%s\n",
+            input_overlay_builtin_profiles[i]);
+      if (!first)
+         continue;
 
       /* A core's or a content's layout of it: a profile for it */
       if (!(cores = dir_list_new(layouts, NULL, true, false, false, false)))
@@ -3080,7 +3236,31 @@ static void input_overlay_profiles_ensure(void)
    }
 
    fill_pathname_join_special(path, dir, ".made", sizeof(path));
-   filestream_write_file(path, "", 0);
+   if (more || (first && _len))
+      filestream_write_file(path, now, _len);
+   free(made);
+   checked = all;
+}
+
+/* Which built-in gamepad is for the system called @name, or -1 */
+static int input_overlay_builtin_for_system(const char *name)
+{
+   unsigned i;
+   size_t len = strlen(name);
+   for (i = 1; len && i < ARRAY_SIZE(input_overlay_builtin_systems); i++)
+   {
+      const char *at = input_overlay_builtin_systems[i];
+      while (*at)
+      {
+         size_t n = strcspn(at, "|");
+         if (n == len && !strncmp(at, name, len))
+            return (int)i;
+         at += n;
+         if (*at)
+            at++;
+      }
+   }
+   return -1;
 }
 
 /* The profile to use for overlay @pack where nothing chose one: its
@@ -3088,27 +3268,27 @@ static void input_overlay_profiles_ensure(void)
 static const char *input_overlay_profile_for(const char *pack)
 {
    static char profile[PATH_MAX_LENGTH];
-   unsigned i;
+   char name[NAME_MAX_LENGTH];
+   char from[PATH_MAX_LENGTH];
+   int found;
 
    if (!pack || !*pack)
       return pack;
    input_overlay_profiles_ensure();
-   for (i = 0; i < ARRAY_SIZE(input_overlay_builtin_profiles); i++)
-   {
-      char from[PATH_MAX_LENGTH];
-      if (     !input_overlay_builtin_pack(i, from, sizeof(from))
-            || (  !string_is_equal(path_basename(from), path_basename(pack))
-               && !(i == 0 && string_is_equal(path_basename(pack),
-                     "neo-retropad.cfg"))
-               && !(i == 1 && string_is_equal(path_basename(pack),
-                     "Nintendo - Nintendo DSi.cfg"))))
-         continue;
-      input_overlay_profile_file(profile, sizeof(profile),
-            input_overlay_builtin_profiles[i]);
-      if (path_is_valid(profile))
-         return profile;
-   }
-   return pack;
+   strlcpy(name, path_basename(pack), sizeof(name));
+   path_remove_extension(name);
+   if (strstr(pack, SYSTEM_OVERLAY_DIR))
+      found = input_overlay_builtin_for_system(name);
+   else
+      found = (  string_is_equal(name, "neo-retropad")
+              || string_is_equal(name, input_overlay_builtin_profiles[0]))
+         ? 0 : -1;
+   if (     found < 0
+         || !input_overlay_builtin_pack((unsigned)found, from, sizeof(from)))
+      return pack;
+   input_overlay_profile_file(profile, sizeof(profile),
+         input_overlay_builtin_profiles[found]);
+   return path_is_valid(profile) ? profile : pack;
 }
 
 /* Where the layout shown is saved: its profile, or, for an overlay of

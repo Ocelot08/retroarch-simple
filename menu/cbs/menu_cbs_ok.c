@@ -6997,7 +6997,9 @@ static int action_ok_overlay_reset_layout(const char *path,
    {
       struct menu_state *menu_st = menu_state_get_ptr();
       menu_dialog_confirm_set(menu_st,
-            MSG_OVERLAY_LAYOUT_RESET_CONFIRM,
+            input_overlay_layout_reset_shown()
+               ? MSG_OVERLAY_LAYOUT_RESET_SHOWN_CONFIRM
+               : MSG_OVERLAY_LAYOUT_RESET_CONFIRM,
             CMD_EVENT_OVERLAY_GAMEPAD_RESET);
       return action_ok_dialog_init(menu_st);
    }

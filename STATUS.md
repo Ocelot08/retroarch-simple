@@ -55,6 +55,13 @@ Not pushed. Checked in the Mac build; installed on the phone up to `901d231ec2`.
   that only have a left one. A control is offered and added once, also after
   it was moved. Sticks are added side by side. A control added before the
   overlay was ever on the screen no longer gets lost. Not yet on the phone.
+- **Gamepads for 17 more systems**, 20 in all, each edited, reset or deleted
+  like the others. A game starts on its system's one unless another gamepad was
+  chosen. This takes back the 10 Nov decision (`d265c2c505`) that a system's
+  gamepad is only picked by an override. An app that is updated gets the new
+  ones; ones that were deleted stay deleted. Reset Gamepad, in a game on its
+  system's gamepad, resets that one. Not yet on the phone, and the buttons were
+  checked against the cores' documentation, not in each system's games.
 - **Bugs found by random input**: the runtime log and the on-screen keyboard
   read past the end of short strings (`63fe524b7e`); a gamepad's OK did nothing
   on Reading Speed. Fixed; built, not yet on the phone.
@@ -73,6 +80,9 @@ Not pushed. Checked in the Mac build; installed on the phone up to `901d231ec2`.
   the databases, downloading the cores, and Cancel by finger.
 - The suggested cores **azahar** (3DS) and **armsx2** (PlayStation 2): that
   each downloads, is marked as downloaded, and starts a game.
+- The system gamepads: that a game of each system starts on its own, and the
+  buttons, by finger. Arcade's 1 to 6 follow the core's order, which may not be
+  the usual order in every fighting game.
 - The notch: the setting coming back after leaving Simple, also after a
   restart; and the new Gamepad Mode spacing beside a camera cutout.
 - The game's picture in the in-game menu, with real cores.
@@ -82,6 +92,9 @@ damaged, and a core that needs no game.
 
 ## Known
 
+- If `custom/Default.cfg` itself is the gamepad for all content (not Neo
+  RetroPad's own file, as on the phone), choosing Default in one game and
+  saving an override does not keep it: the game goes back to its system's.
 - After adding a file to `simple_fonts/` or `simple_images/`, run
   `bundle_assets.sh` before building the APK, or the file is not in it.
 - Four highlight colors are under 4.5:1 for text in Light Mode: yellow,

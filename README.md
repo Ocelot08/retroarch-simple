@@ -81,10 +81,17 @@ Layout**, or **Quick Menu → On-Screen Overlay → Touch Layout** in a game.
 - **Hide**: with the controls hidden (the page the hide button goes
   to), the menu can be used by touch again, apart from the show button.
 - **Gamepads**: what you lay out is a gamepad, an overlay preset of its
-  own (RetroArch's word for an overlay config). Three come built in:
-  **Default**, **Nintendo DS** and **Nintendo 3DS**. Every core starts
-  on Default (or the gamepad loaded with no game running); a core or game
-  gets its own by an override, below.
+  own (RetroArch's word for an overlay config). Twenty come built in:
+  **Default**, **Nintendo DS**, **Nintendo 3DS**, **Game Boy**, **Game
+  Boy Advance**, **NES**, **SNES**, **Nintendo 64**, **GameCube**,
+  **Genesis**, **Genesis 6-Button**, **Saturn**, **Dreamcast**, **Master
+  System & Game Gear**, **PlayStation** (1 and 2), **PSP**, **PC
+  Engine**, **Neo Geo**, **Neo Geo Pocket** and **Arcade**. A game
+  starts on its system's gamepad while Default is the gamepad for all
+  content, and any other game on Default. Loading another gamepad with
+  no game running uses that one for everything; a core or game gets its
+  own by an override, below. Turn off Autoload Preferred Overlay to have
+  Default everywhere. Genesis 6-Button is never picked by itself.
   - **Edit Layout** changes the gamepad shown, for everything using it.
   - **Save as Gamepad**: a copy of the gamepad shown, as laid out, to
     lay out apart, say for one game.
@@ -103,7 +110,8 @@ Layout**, or **Quick Menu → On-Screen Overlay → Touch Layout** in a game.
   - **Reset Gamepad**, after asking: put Default back as this build
     ships it (`system_overlays/Default.cfg`, a layout of Neo RetroPad's
     portrait pages; without it, Neo RetroPad as it is) and make it the gamepad for all content without
-    an override of its own; a deleted Nintendo DS or 3DS comes back too.
+    an override of its own; deleted built-in ones come back too. In a
+    game shown on its system's gamepad, it puts back that one instead.
   - **Export Gamepads**: copy every gamepad, and the images by it, to
     the RetroArch folder on shared storage, `RetroArch/overlay`
     (`/storage/emulated/0/RetroArch/overlay` on a phone), where a file
@@ -151,12 +159,15 @@ preset: in core and game overrides (`input_overlay`).
 - RGUI is the default menu, with the bundled **Highlighter** theme
   (**My Theme** is also included), without the menu border.
 - The touch controls stay shown over the menu.
-- Every system starts on the Default gamepad (Neo RetroPad); others are
-  picked per core or game with overrides. Upstream picks a system
-  overlay for some 75 systems by itself; this build picks none. The
-  Nintendo DS and 3DS gamepads are made from the layouts of RetroArch's
-  DS and 3DS overlays, drawn with the same buttons as the rest, kept in
-  `overlays/gamepads/Named_Overlays_Custom`.
+- A game starts on the built-in gamepad of its system, if there is one,
+  or on Default (Neo RetroPad). Upstream picks its own overlay for some
+  75 systems; this build uses only its own, kept in
+  `overlays/gamepads/Named_Overlays_Custom` and made by
+  `system_overlays/make_overlays.py`. The Nintendo DS and 3DS ones
+  follow the layouts of RetroArch's DS and 3DS overlays. All use
+  pictures from, or drawn after, RetroArch's
+  [common-overlays](https://github.com/libretro/common-overlays)
+  (CC BY 4.0).
 - Menu assets, overlays, controller profiles and core info files are
   bundled in the APK.
 

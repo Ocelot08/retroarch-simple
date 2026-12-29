@@ -40,9 +40,9 @@ cp "$here/rgui_themes/"*.cfg "$dst/assets/rgui/"
 # Fonts of the simple menu driver, and Quick Setup's pictures
 mkdir -p "$dst/assets/simple"
 cp "$here/simple_fonts/"* "$here/simple_images/"* "$dst/assets/simple/"
-# The DS and 3DS overlays the built-in gamepads of those names are made
-# from (Named_Overlays_Custom; picked by overrides, not by system), with
-# their buttons (made by system_overlays/make_overlays.py)
+# The system overlays the built-in gamepads are made from, with their
+# buttons (system_overlays/make_overlays.py), each under the name of every
+# system it is for (same_as.txt)
 named="$dst/overlays/gamepads/Named_Overlays_Custom"
 mkdir -p "$named" "$dst/overlays/gamepads/neo-custom/img"
 cp "$here/system_overlays/img/"*.png "$dst/overlays/gamepads/neo-custom/img/"
@@ -55,9 +55,11 @@ fi
 # so that they are found wherever the menu's assets are
 cp "$src/retroarch-assets/ozone/regular.ttf" \
    "$dst/overlays/gamepads/neo-custom/button-font.ttf"
-for name in "Nintendo - Nintendo DS" "Nintendo - Nintendo DSi"; do
-   cp "$here/system_overlays/Nintendo - Nintendo DS.cfg" "$named/$name.cfg"
+for file in "$here/system_overlays/"*" - "*.cfg; do
+   cp "$file" "$named/"
 done
-cp "$here/system_overlays/Nintendo - Nintendo 3DS.cfg" "$named/"
+while IFS='=' read -r from name; do
+   cp "$here/system_overlays/$from.cfg" "$named/$name.cfg"
+done < "$here/system_overlays/same_as.txt"
 
 du -sh "$dst"/*

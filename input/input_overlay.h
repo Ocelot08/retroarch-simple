@@ -334,6 +334,10 @@ struct overlay_desc
    /* A custom button's id, the same on each page it is on; 0 if not */
    uint16_t custom;
    char custom_label[16];
+   /* Names for the touch layout editor, where the config gives them:
+    * the button's, and that of the control it is part of */
+   char control_name[24];
+   char control_group[24];
    /* A custom button's gamepad, loaded when it is pressed */
    char custom_gamepad[64];
 

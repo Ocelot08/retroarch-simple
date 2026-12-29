@@ -5547,16 +5547,29 @@ static void simple_bar(simple_handle_t *sm, gfx_display_t *p_disp,
          3.0f * sm->scale, h, sm->accent);
 }
 
-/* A focus ring @line dp wide just inside @x, @y, @w, @h */
-static void simple_outline(simple_handle_t *sm, gfx_display_t *p_disp,
+/* A focus ring @line dp wide in the highlight, just inside @x, @y, @w,
+ * @h, and rounded @r dp as what it is around is. It is filled with
+ * @inside: what it goes around is drawn after it. */
+static void simple_ring(simple_handle_t *sm, gfx_display_t *p_disp,
       void *userdata, unsigned dims, float x, float y, float w, float h,
-      float line, uint32_t col)
+      float r, float line, uint32_t inside)
 {
-   line *= sm->scale < 1.0f ? 1.0f : sm->scale;
-   simple_quad(sm, p_disp, userdata, dims, x, y, w, line, col);
-   simple_quad(sm, p_disp, userdata, dims, x, y + h - line, w, line, col);
-   simple_quad(sm, p_disp, userdata, dims, x, y, line, h, col);
-   simple_quad(sm, p_disp, userdata, dims, x + w - line, y, line, h, col);
+   float s  = sm->scale;
+   /* Whole pixels, so that quads and corners meet */
+   float x0 = (float)(int)(x + 0.5f);
+   float y0 = (float)(int)(y + (y < 0.0f ? -0.5f : 0.5f));
+   float l  = (float)(int)(line * s + 0.5f);
+   w        = (float)(int)(w + 0.5f);
+   h        = (float)(int)(h + 0.5f);
+   if (l < 1.0f)
+      l = 1.0f;
+   simple_quad(sm, p_disp, userdata, dims, x0, y0, w, h, sm->accent);
+   simple_quad(sm, p_disp, userdata, dims, x0 + l, y0 + l,
+         w - 2.0f * l, h - 2.0f * l, inside);
+   simple_round(sm, p_disp, userdata, dims, x0 + l, y0 + l,
+         w - 2.0f * l, h - 2.0f * l, r - line, sm->accent);
+   /* Last, as the inner corners reach past it */
+   simple_round(sm, p_disp, userdata, dims, x0, y0, w, h, r, SIMPLE_COL_BG);
 }
 
 /* A card's or a start's: Gamepad Mode's, or a quiet one for a controller
@@ -5696,6 +5709,11 @@ static void simple_draw_shelf(simple_handle_t *sm, gfx_display_t *p_disp,
          break;
       if (cx + cw <= -sm->left)
          continue;
+      /* Clear of the cover */
+      if (covers && c == sm->cover_at)
+         simple_ring(sm, p_disp, userdata, dims, cx - 4.0f * s,
+               y0 - 4.0f * s, cw + 8.0f * s, ch + 8.0f * s,
+               SIMPLE_R_COVER * k + 4.0f, 2.0f, SIMPLE_COL_BG);
       if (cv->path[0] && status == GFX_THUMBNAIL_STATUS_AVAILABLE)
          simple_cover_draw(sm, p_disp, userdata, dims, (unsigned)k_shelf, c,
                cx, y0, cw, ch);
@@ -5709,12 +5727,6 @@ static void simple_draw_shelf(simple_handle_t *sm, gfx_display_t *p_disp,
       }
       simple_round(sm, p_disp, userdata, dims, cx, y0, cw, ch,
             SIMPLE_R_COVER * k, SIMPLE_COL_BG);
-      /* In the text's colour, clear of the cover: the highlight is for
-       * rows */
-      if (covers && c == sm->cover_at)
-         simple_outline(sm, p_disp, userdata, dims, cx - 4.0f * s,
-               y0 - 4.0f * s, cw + 8.0f * s, ch + 8.0f * s, 2.0f,
-               SIMPLE_COL_FG);
    }
 }
 
@@ -5802,12 +5814,16 @@ static void simple_draw_card_sys(simple_handle_t *sm, gfx_display_t *p_disp,
    const char *p;
 
    simple_card_x(sm, i, &cx, &cw);
-   simple_quad(sm, p_disp, userdata, dims, cx, top, cw, h, SIMPLE_COL_TILE);
-   simple_round(sm, p_disp, userdata, dims, cx, top, cw, h,
-         SIMPLE_R_CARD * k, SIMPLE_COL_BG);
    if (selected && (sm->gamepad || sm->keys))
-      simple_outline(sm, p_disp, userdata, dims, cx, top, cw, h, 1.5f,
-            sm->accent);
+      simple_ring(sm, p_disp, userdata, dims, cx, top, cw, h,
+            SIMPLE_R_CARD * k, 1.5f, SIMPLE_COL_TILE);
+   else
+   {
+      simple_quad(sm, p_disp, userdata, dims, cx, top, cw, h,
+            SIMPLE_COL_TILE);
+      simple_round(sm, p_disp, userdata, dims, cx, top, cw, h,
+            SIMPLE_R_CARD * k, SIMPLE_COL_BG);
+   }
 
    /* Only covers with art, once they are there, each over the one to its
     * right: an image that would not load is left out. Without any, the

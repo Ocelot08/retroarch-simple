@@ -2884,6 +2884,8 @@ core_updater_info_t *core_info_get_core_updater_info(
    info->display_name        = NULL;
    info->description         = NULL;
    info->licenses            = NULL;
+   info->core_name           = NULL;
+   info->systems             = NULL;
 
    /* Fetch required parameters */
 
@@ -2899,6 +2901,19 @@ core_updater_info_t *core_info_get_core_updater_info(
 
    /* > licenses */
    info->licenses = config_take_string(conf, "license");
+
+   /* > core_name */
+   info->core_name = config_take_string(conf, "corename");
+
+   /* > systems: a game engine's database is its game */
+   {
+      char *categories = config_take_string(conf, "categories");
+      if (     string_is_equal(categories, "Emulator")
+            || string_is_equal(categories, "Computer"))
+         info->systems = config_take_string(conf, "database");
+      if (categories)
+         free(categories);
+   }
 
    /* Clean up */
    config_file_free(conf);
@@ -2919,6 +2934,12 @@ void core_info_free_core_updater_info(core_updater_info_t *info)
 
    if (info->licenses)
       free(info->licenses);
+
+   if (info->core_name)
+      free(info->core_name);
+
+   if (info->systems)
+      free(info->systems);
 
    free(info);
    info = NULL;

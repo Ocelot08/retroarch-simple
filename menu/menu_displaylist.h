@@ -430,6 +430,10 @@ unsigned menu_displaylist_simple_names(enum msg_hash_enums row,
 /* Whether the Simple layout's row @more opens in place in the simple
  * driver, and whether it is open */
 bool menu_displaylist_simple_opens(enum msg_hash_enums more);
+/* The Simple layout in the simple driver, for pages only it can draw */
+bool menu_displaylist_simple_menu(void);
+/* The Cores page's path for cores without a system */
+#define MENU_SIMPLE_CORES_OTHER "other"
 bool menu_displaylist_simple_is_open(enum msg_hash_enums more);
 void menu_displaylist_simple_toggle(enum msg_hash_enums more);
 void menu_displaylist_simple_close_all(void);

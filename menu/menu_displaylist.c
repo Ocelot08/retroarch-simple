@@ -9977,6 +9977,12 @@ unsigned menu_displaylist_simple_names(enum msg_hash_enums row,
    return count;
 }
 
+bool menu_displaylist_simple_menu(void)
+{
+   return config_get_ptr()->uints.menu_layout == MENU_LAYOUT_SIMPLE
+      && string_is_equal(menu_driver_ident(), "simple");
+}
+
 /* The Simple layout's More rows that open in place, and a bit for each
  * that is open */
 static const enum msg_hash_enums simple_opens[] = {
@@ -10168,6 +10174,264 @@ static unsigned menu_displaylist_parse_simple_downloads_more(
             MENU_ENUM_LABEL_UPDATER_SETTINGS, PARSE_ACTION, false) == 0)
       count++;
 #endif
+   return count;
+}
+#endif
+
+#ifdef HAVE_NETWORKING
+/* A system on the Simple menu's Cores page */
+typedef struct
+{
+   char db[128];
+   char name[128];
+   const core_updater_list_entry_t *had;  /* the last one installed */
+   unsigned order;                        /* its place among those with a
+                                             suggested core */
+   unsigned count;
+   unsigned have;
+} simple_core_system_t;
+
+static int simple_core_system_cmp(const void *a, const void *b)
+{
+   const simple_core_system_t *x = (const simple_core_system_t*)a;
+   const simple_core_system_t *y = (const simple_core_system_t*)b;
+   if (x->order != y->order)
+      return x->order < y->order ? -1 : 1;
+   return strcasecmp(x->name, y->name);
+}
+
+/* A core's short name: its info file's, or its file's */
+static void simple_core_name(const core_updater_list_entry_t *entry,
+      char *s, size_t len)
+{
+   char *cut;
+   if (entry->core_name)
+   {
+      strlcpy(s, entry->core_name, len);
+      return;
+   }
+   strlcpy(s, entry->remote_filename, len);
+   if ((cut = strstr(s, "_libretro")))
+      *cut = '\0';
+}
+
+static int simple_core_entry_cmp(const void *a, const void *b)
+{
+   char x[NAME_MAX_LENGTH];
+   char y[NAME_MAX_LENGTH];
+   simple_core_name(*(const core_updater_list_entry_t* const*)a, x,
+         sizeof(x));
+   simple_core_name(*(const core_updater_list_entry_t* const*)b, y,
+         sizeof(y));
+   return strcasecmp(x, y);
+}
+
+/* Takes the next name off @p, a list with '|' between; false at its end */
+static bool simple_core_next_system(const char **p, char *s, size_t len)
+{
+   size_t n;
+   while (**p == '|')
+      (*p)++;
+   if (!(n = strcspn(*p, "|")))
+      return false;
+   strlcpy(s, *p, MIN(n + 1, len));
+   *p += n;
+   return true;
+}
+
+static bool simple_core_has_system(const core_updater_list_entry_t *entry,
+      const char *system)
+{
+   char db[128];
+   const char *p = entry->systems ? entry->systems : "";
+   if (string_is_equal(system, MENU_SIMPLE_CORES_OTHER))
+      return !simple_core_next_system(&p, db, sizeof(db));
+   while (simple_core_next_system(&p, db, sizeof(db)))
+      if (string_is_equal(db, system))
+         return true;
+   return false;
+}
+
+static bool simple_core_terms(const menu_search_terms_t *terms,
+      const char *a, const char *b)
+{
+   size_t i;
+   for (i = 0; terms && i < terms->size; i++)
+      if (     *terms->terms[i]
+            && !compat_strcasestr(a, terms->terms[i])
+            && (!b || !compat_strcasestr(b, terms->terms[i])))
+         return false;
+   return true;
+}
+
+static unsigned simple_core_system_row(file_list_t *list, unsigned count,
+      const simple_core_system_t *sys)
+{
+   char note[NAME_MAX_LENGTH];
+   if (sys->have == 1)
+      simple_core_name(sys->had, note, sizeof(note));
+   else if (sys->have)
+      snprintf(note, sizeof(note), "%u DOWNLOADED", sys->have);
+   else
+      snprintf(note, sizeof(note), "%u CORE%s", sys->count,
+            sys->count == 1 ? "" : "S");
+   /* The label is the note, and a set entry_idx has it stand out */
+   if (!menu_entries_append(list, sys->db, note,
+            MENU_ENUM_LABEL_SIMPLE_CORE_SYSTEM, MENU_SETTING_ACTION, 0,
+            sys->have ? 1 : 0, NULL))
+      return 0;
+   file_list_set_alt_at_offset(list, count, sys->name);
+   return 1;
+}
+
+/* The Simple menu's Cores page: the systems there are cores for, or with
+ * a system's database in @system, its cores */
+static unsigned menu_displaylist_simple_cores(file_list_t *list,
+      core_updater_list_t *core_list, const char *system,
+      const menu_search_terms_t *terms, bool experimental)
+{
+   size_t i, j;
+   simple_core_system_t other;
+   char name[NAME_MAX_LENGTH];
+   const char *db                           = NULL;
+   const char *core                         = NULL;
+   const char *best                         = NULL;
+   simple_core_system_t *systems            = NULL;
+   const core_updater_list_entry_t **cores  = NULL;
+   size_t n_systems                         = 0;
+   size_t n_cores                           = 0;
+   size_t size                              = core_updater_list_size(core_list);
+   unsigned count                           = 0;
+   bool top                                 = !system || !*system;
+
+   memset(&other, 0, sizeof(other));
+   strlcpy(other.db, MENU_SIMPLE_CORES_OTHER, sizeof(other.db));
+   strlcpy(other.name,
+         msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_CORES_OTHER),
+         sizeof(other.name));
+   if (!size || !(cores = (const core_updater_list_entry_t**)
+            malloc(size * sizeof(*cores))))
+      return 0;
+
+   for (i = 0; i < size; i++)
+   {
+      char part[128];
+      const char *p;
+      core_info_t *info                      = NULL;
+      const core_updater_list_entry_t *entry = NULL;
+      bool have, any                         = false;
+      if (     !core_updater_list_get_index(core_list, i, &entry)
+            || !entry->remote_filename)
+         continue;
+      have = core_info_find(entry->local_core_path, &info);
+      if (!experimental && entry->is_experimental && !have)
+         continue;
+      if (!top)
+      {
+         if (simple_core_has_system(entry, system))
+            cores[n_cores++] = entry;
+         continue;
+      }
+      cores[n_cores++] = entry;
+      p                = entry->systems ? entry->systems : "";
+      while (simple_core_next_system(&p, part, sizeof(part)))
+      {
+         any = true;
+         for (j = 0; j < n_systems; j++)
+            if (string_is_equal(systems[j].db, part))
+               break;
+         if (j == n_systems)
+         {
+            unsigned k;
+            if (!RBUF_TRYFIT(systems, n_systems + 1))
+               break;
+            RBUF_RESIZE(systems, n_systems + 1);
+            memset(&systems[j], 0, sizeof(systems[j]));
+            strlcpy(systems[j].db, part, sizeof(systems[j].db));
+            menu_cbs_simple_system_name(part, systems[j].name,
+                  sizeof(systems[j].name));
+            for (k = 0; menu_cbs_simple_setup_core(k, &db, &core); k++)
+               if (string_is_equal(db, part))
+                  break;
+            systems[j].order = k;
+            n_systems++;
+         }
+         systems[j].count++;
+         if (have)
+         {
+            systems[j].have++;
+            systems[j].had = entry;
+         }
+      }
+      if (!any)
+      {
+         other.count++;
+         if (have)
+         {
+            other.have++;
+            other.had = entry;
+         }
+      }
+   }
+
+   if (top)
+   {
+      if (n_systems)
+         qsort(systems, n_systems, sizeof(*systems), simple_core_system_cmp);
+      for (i = 0; i < n_systems; i++)
+         if (simple_core_terms(terms, systems[i].name, systems[i].db))
+            count += simple_core_system_row(list, count, &systems[i]);
+      if (other.count && !terms)
+         count += simple_core_system_row(list, count, &other);
+   }
+   else
+   {
+      unsigned k;
+      for (k = 0; menu_cbs_simple_setup_core(k, &db, &core); k++)
+         if (string_is_equal(db, system))
+            best = core;
+   }
+
+   /* A system's cores; on the first page, those a search finds */
+   if (!top || terms)
+   {
+      size_t at = n_cores;
+      if (n_cores)
+         qsort(cores, n_cores, sizeof(*cores), simple_core_entry_cmp);
+      /* The suggested one leads */
+      for (i = 0; best && i < n_cores && at == n_cores; i++)
+      {
+         size_t len = strlen(best);
+         if (     !strncmp(cores[i]->remote_filename, best, len)
+               && string_starts_with(cores[i]->remote_filename + len,
+                  "_libretro"))
+            at = i;
+      }
+      if (at < n_cores)
+      {
+         const core_updater_list_entry_t *entry = cores[at];
+         memmove(&cores[1], &cores[0], at * sizeof(*cores));
+         cores[0] = entry;
+      }
+      for (i = 0; i < n_cores; i++)
+      {
+         simple_core_name(cores[i], name, sizeof(name));
+         if (!simple_core_terms(terms, name, cores[i]->display_name))
+            continue;
+         /* A set entry_idx says it is the suggested one */
+         if (menu_entries_append(list, cores[i]->remote_filename, "",
+                  MENU_ENUM_LABEL_CORE_UPDATER_ENTRY,
+                  FILE_TYPE_DOWNLOAD_CORE, 0,
+                  (i == 0 && at < n_cores && n_cores > 1) ? 1 : 0, NULL))
+         {
+            file_list_set_alt_at_offset(list, count, name);
+            count++;
+         }
+      }
+   }
+
+   RBUF_FREE(systems);
+   free((void*)cores);
    return count;
 }
 #endif
@@ -12126,6 +12390,25 @@ unsigned menu_displaylist_build_list(
          }
          break;
       case DISPLAYLIST_ADD_CONTENT_LIST:
+         if (menu_displaylist_simple_menu())
+         {
+            static const enum msg_hash_enums rows[][2] = {
+#ifdef HAVE_LIBRETRODB
+               { MENU_ENUM_LABEL_SCAN_DIRECTORY,
+                  MENU_ENUM_LABEL_VALUE_SIMPLE_AUTO_SCAN },
+               { MENU_ENUM_LABEL_SCAN_FILE,
+                  MENU_ENUM_LABEL_VALUE_SIMPLE_ADD_FILE },
+#endif
+               { MENU_ENUM_LABEL_MANUAL_CONTENT_SCAN_LIST,
+                  MENU_ENUM_LABEL_VALUE_SIMPLE_MANUAL_SCAN }
+            };
+            for (i = 0; i < ARRAY_SIZE(rows); i++)
+               if (menu_entries_append(list, msg_hash_to_str(rows[i][1]),
+                        msg_hash_to_str(rows[i][0]), rows[i][0],
+                        MENU_SETTING_ACTION, 0, 0, NULL))
+                  count++;
+            break;
+         }
 #ifdef HAVE_LIBRETRODB
          if (menu_entries_append(list,
                   msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SCAN_DIRECTORY),
@@ -18216,7 +18499,11 @@ static bool menu_displaylist_ctl_internal(
                bool show_experimental_cores     = settings->bools.network_buildbot_show_experimental_cores;
                size_t selection                 = menu_st->selection_ptr;
 
-               if (core_list)
+               if (core_list && menu_displaylist_simple_menu())
+                  count = menu_displaylist_simple_cores(info->list,
+                        core_list, info->path, search_terms,
+                        show_experimental_cores);
+               else if (core_list)
                {
                   size_t menu_index = 0;
                   size_t i;

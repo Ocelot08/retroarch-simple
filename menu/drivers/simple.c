@@ -156,7 +156,10 @@ static const simple_palette_t *simple_pal = &simple_dark;
 #define SIMPLE_SHELF_END      10.0f        /* above the rows below */
 #define SIMPLE_GAMES_TITLE    56.0f        /* the title, under the crumb */
 #define SIMPLE_TILE_LINES     4
-#define SIMPLE_START_H        123.0f       /* Add Folder, with no games */
+#define SIMPLE_END_ROWS       2.0f         /* room under a list's last row */
+#define SIMPLE_START_TITLE    25.0f        /* Add Folder, with no games: */
+#define SIMPLE_START_COPY     43.0f        /* its title and copy */
+#define SIMPLE_START_BELOW    15.0f
 /* Corners' radii: covers, list rows' covers and system cards; and the
  * mask's size in pixels */
 #define SIMPLE_R_COVER        4.0f
@@ -357,6 +360,10 @@ typedef struct simple_handle
    unsigned cover_at;
    bool games;                      /* the Games page */
    bool games_empty;                /* no games: Add Folder leads */
+   bool add_page;                   /* Add Folder's own page */
+   bool cores;                      /* the Cores page or a system's */
+   size_t cores_seen;               /* installed when it was last drawn */
+   unsigned start_lines;            /* of copy under the leading row */
    char scan_note[32];
    /* A list of games, each row with a cover, by row modulo their number */
    simple_row_art_t row_art[SIMPLE_ROW_ARTS];
@@ -1867,7 +1874,26 @@ static bool simple_is_shelf(const simple_handle_t *sm, size_t i)
 /* With no games, Add Folder under START HERE, with a line of copy */
 static bool simple_is_start(const simple_handle_t *sm, size_t i)
 {
-   return sm->games_empty && i == 0;
+   return (sm->games_empty || sm->add_page) && i == 0;
+}
+
+static float simple_start_line(const simple_handle_t *sm)
+{
+   return sm->m->font[SIMPLE_FONT_FULL] * 1.2f;
+}
+
+/* The heading over the start, which Add Folder's page does without, and
+ * the height of what is under it, in pixels */
+static float simple_start_head(const simple_handle_t *sm)
+{
+   return sm->games_empty ? SIMPLE_SHELF_HEAD * simple_shelf_k(sm)
+      * sm->scale : 0.0f;
+}
+
+static float simple_start_h(const simple_handle_t *sm)
+{
+   return ((SIMPLE_START_COPY + SIMPLE_START_BELOW) * simple_shelf_k(sm)
+         + (float)sm->start_lines * simple_start_line(sm)) * sm->scale;
 }
 
 /* A shelf or the start: a heading line over a tall block */
@@ -1884,8 +1910,7 @@ static float simple_games_row_h(const simple_handle_t *sm, size_t i)
             + SIMPLE_SHELF_BELOW) * simple_shelf_k(sm)
          * sm->scale;
    if (simple_is_start(sm, i))
-      return (SIMPLE_SHELF_HEAD + SIMPLE_START_H) * simple_shelf_k(sm)
-         * sm->scale;
+      return simple_start_head(sm) + simple_start_h(sm);
    return sm->m->list_row * sm->scale;
 }
 
@@ -2127,6 +2152,13 @@ static void simple_entry_rect(const simple_handle_t *sm, size_t i,
    *top = (m->list_top + (float)i * m->list_row) * s - sm->scroll_y
       + sm->desc_h;
    *h   = m->list_row * s;
+   if (sm->add_page)
+   {
+      if (i == 0)
+         *h    = simple_start_h(sm);
+      else
+         *top += simple_start_h(sm) - m->list_row * s;
+   }
    {
       unsigned k;
       for (k = 0; k < sm->heads && sm->head_row[k] <= i; k++)
@@ -2152,7 +2184,8 @@ static void simple_scroll(simple_handle_t *sm, const file_list_t *list,
       + (sm->more_idx < size ? simple_more_gap(sm) : 0.0f)
       + (sm->open_idx < size ? sm->m->list_row * s : 0.0f)
       + (float)sm->heads * (sm->head_h + sm->head_gap)
-      - ((sm->heads && !sm->head_row[0]) ? sm->head_gap : 0.0f);
+      - ((sm->heads && !sm->head_row[0]) ? sm->head_gap : 0.0f)
+      + (sm->add_page ? simple_start_h(sm) - sm->m->list_row * s : 0.0f);
 
    if (sm->games)
       extent = simple_games_off(sm, size, size)
@@ -2162,7 +2195,9 @@ static void simple_scroll(simple_handle_t *sm, const file_list_t *list,
          - (sm->card_end == size && size > sm->card_from
             ? SIMPLE_SYS_GAP * simple_sys_k(sm) * s : 0.0f)
          + (sm->more_idx < size ? simple_more_gap(sm) : 0.0f);
-   max = extent - (bottom - view_t);
+   /* Room at the end, clear of the messages at the bottom */
+   extent += SIMPLE_END_ROWS * sm->m->list_row * s;
+   max     = extent - (bottom - view_t);
    if (max < 0.0f)
       max = 0.0f;
 
@@ -2239,6 +2274,9 @@ static void simple_scroll(simple_handle_t *sm, const file_list_t *list,
          sm->scroll_y -= view_t - top;
       else if (top + h > bottom)
          sm->scroll_y += top + h - bottom;
+      /* Buttons have no other way to the room at the end */
+      if (selection + 1 == size && (sm->gamepad || sm->keys))
+         sm->scroll_y = max;
       sm->last_selection = selection;
    }
 
@@ -3521,6 +3559,12 @@ static void simple_set_page(simple_handle_t *sm, bool simple_layout)
          MENU_ENUM_LABEL_DEFERRED_RPL_ENTRY_ACTIONS_STR);
    sm->playing   = simple_layout && string_is_equal(label,
          MENU_ENUM_LABEL_CONTENT_SETTINGS_STR);
+   sm->add_page  = simple_layout && string_is_equal(label,
+         MENU_ENUM_LABEL_ADD_CONTENT_LIST_STR);
+   sm->cores     = simple_layout && string_is_equal(label,
+         MENU_ENUM_LABEL_DEFERRED_CORE_UPDATER_LIST_STR);
+   if (sm->add_page || sm->cores)
+      sm->full   = false;
    if (!simple_layout || sm->is_home)
       return;
    for (i = 0; i < ARRAY_SIZE(lists); i++)
@@ -3694,6 +3738,13 @@ static void simple_find_heads(simple_handle_t *sm, const file_list_t *list)
          }
       return;
    }
+   if (sm->add_page && list && list->size > 1)
+   {
+      sm->heads        = 1;
+      sm->head_row[0]  = 1;
+      sm->head_name[0] = MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_OTHER_OPTIONS;
+      return;
+   }
    if (!sm->headed || !list)
       return;
    for (i = 0; i < list->size && sm->heads < SIMPLE_HEADS; i++)
@@ -3746,6 +3797,15 @@ static void simple_check_open(simple_handle_t *sm, menu_list_t *menu_list,
    if (!simple_is_number(simple_row_setting(list, sm->open_idx),
             sm->hit_entry.value))
       sm->open_idx = (size_t)-1;
+}
+
+/* The copy under the row that leads: Games' without games, or Add
+ * Folder's */
+static const char *simple_start_copy(const simple_handle_t *sm)
+{
+   return msg_hash_to_str(sm->add_page
+         ? MENU_ENUM_LABEL_VALUE_SIMPLE_AUTO_SCAN_COPY
+         : MENU_ENUM_LABEL_VALUE_SIMPLE_START_HERE);
 }
 
 /* Which of @count names row @row shows, @ms after names began to change,
@@ -3843,6 +3903,7 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
    bool was_systems;
    bool was_detail;
    bool was_playing;
+   bool was_cores;
    bool paused;
    size_t depth;
 
@@ -3889,6 +3950,7 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
    was_systems  = sm->systems;
    was_detail   = sm->detail;
    was_playing  = sm->playing;
+   was_cores    = sm->cores;
    simple_set_page(sm, settings->uints.menu_layout == MENU_LAYOUT_SIMPLE);
    /* Systems' cards; the first takes focus when the page is opened, not
     * when it is come back to */
@@ -4022,6 +4084,25 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
    }
    sm->games_empty = sm->games && size && string_is_equal(
          list->list[0].label, MENU_ENUM_LABEL_SIMPLE_ADD_GAMES_STR);
+   sm->add_page    = sm->add_page && size && string_is_equal(
+         list->list[0].label, MENU_ENUM_LABEL_SCAN_DIRECTORY_STR);
+   if (sm->games_empty || sm->add_page)
+   {
+      char text[512];
+      sm->start_lines = simple_wrap(sm, SIMPLE_FONT_FULL,
+            simple_start_copy(sm), sm->box_w - 2.0f * SIMPLE_GUTTER
+            * sm->scale, text, sizeof(text));
+      if (sm->start_lines > (sm->gamepad ? 2u : 3u))
+         sm->start_lines = sm->gamepad ? 2 : 3;
+   }
+   /* A download that is done shows on the rows */
+   if (sm->cores)
+   {
+      size_t n_cores = core_info_count();
+      if (was_cores && n_cores != sm->cores_seen)
+         menu_st->flags |= MENU_ST_FLAG_ENTRIES_NEED_REFRESH;
+      sm->cores_seen = n_cores;
+   }
    for (i = 0; i < SIMPLE_SHELVES; i++)
    {
       unsigned c;
@@ -4109,8 +4190,9 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
             if (y >= top && y < top + h)
             {
                /* A shelf's covers are not its row, nor START HERE */
-               float head = SIMPLE_SHELF_HEAD * simple_shelf_k(sm)
-                  * sm->scale;
+               float head = simple_is_start(sm, i)
+                  ? simple_start_head(sm)
+                  : SIMPLE_SHELF_HEAD * simple_shelf_k(sm) * sm->scale;
                if (     simple_is_shelf(sm, i) ? y < top + head
                      : (!simple_is_start(sm, i) || y >= top + head))
                   menu_st->input_state.ptr = (unsigned)i;
@@ -4187,6 +4269,26 @@ static size_t simple_crumb_parts(simple_handle_t *sm, bool *gap)
          strlcpy(title, path_basename(path_get(RARCH_PATH_CONTENT)),
                sizeof(title));
          path_remove_extension(title);
+      }
+      else if (simple_layout && string_is_equal(item->label,
+               MENU_ENUM_LABEL_ADD_CONTENT_LIST_STR))
+         strlcpy(title, msg_hash_to_str(
+                  MENU_ENUM_LABEL_VALUE_SIMPLE_ADD_GAMES), sizeof(title));
+      else if (simple_layout && string_is_equal(item->label,
+               MENU_ENUM_LABEL_DEFERRED_CORE_UPDATER_LIST_STR))
+      {
+         if (!item->path || !*item->path)
+            strlcpy(title, msg_hash_to_str(
+                     MENU_ENUM_LABEL_VALUE_SIMPLE_NAME_CORES),
+                  sizeof(title));
+         else if (string_is_equal(item->path, MENU_SIMPLE_CORES_OTHER))
+            strlcpy(title, msg_hash_to_str(
+                     MENU_ENUM_LABEL_VALUE_SIMPLE_CORES_OTHER),
+                  sizeof(title));
+         else
+            menu_cbs_simple_system_name(item->path, title, sizeof(title));
+         if (i == stack->size - 1)
+            menu_entries_search_append_terms_string(title, sizeof(title));
       }
       else if (i == stack->size - 1)
       {
@@ -4851,42 +4953,47 @@ static void simple_draw_tile(simple_handle_t *sm, unsigned dims,
 }
 
 /* With no games: START HERE over Add Folder and a line of copy, which
- * together are the row's tap target and focus */
+ * together are the row's tap target and focus. Add Folder's page has its
+ * first row so, without the heading. */
 static void simple_draw_start(simple_handle_t *sm, gfx_display_t *p_disp,
       void *userdata, unsigned dims, float top, const char *word,
       bool selected)
 {
    char text[512];
    char line[256];
-   unsigned r, lines;
+   unsigned r;
    const char *p;
    float s      = sm->scale;
    float k      = simple_shelf_k(sm);
    float x      = SIMPLE_GUTTER * s;
    float w      = sm->box_w;
-   float head   = SIMPLE_SHELF_HEAD * k * s;
+   float head   = simple_start_head(sm);
    float y0     = top + head;
-   float line_h = sm->m->font[SIMPLE_FONT_FULL] * 1.2f * s;
+   float line_h = simple_start_line(sm) * s;
 
-   simple_note(sm, "START HERE", x, top + head * 0.65f, dims,
-         SIMPLE_COL_MUTED, TEXT_ALIGN_LEFT);
+   if (sm->games_empty)
+      simple_note(sm, "START HERE", x, top + head * 0.65f, dims,
+            sm->accent, TEXT_ALIGN_LEFT);
    if (selected && (sm->gamepad || sm->keys))
-      simple_ring(sm, p_disp, userdata, dims, x - 8.0f * s, y0,
-            w - 2.0f * (x - 8.0f * s), SIMPLE_START_H * k * s);
-   simple_text(sm, SIMPLE_FONT_WORD, word, x, y0 + 25.0f * k * s, dims,
-         SIMPLE_COL_FG, TEXT_ALIGN_LEFT);
-   lines = simple_wrap(sm, SIMPLE_FONT_FULL,
-         msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_START_HERE),
+   {
+      float h = simple_start_h(sm) - 2.0f * SIMPLE_START_BELOW * k * s
+         + 8.0f * k * s;
+      simple_bar(sm, p_disp, userdata, dims,
+            y0 + (SIMPLE_START_BELOW - 4.0f) * k * s + h * 0.5f, h);
+   }
+   simple_text(sm, SIMPLE_FONT_WORD, word, x,
+         y0 + SIMPLE_START_TITLE * k * s, dims, sm->accent,
+         TEXT_ALIGN_LEFT);
+   simple_wrap(sm, SIMPLE_FONT_FULL, simple_start_copy(sm),
          w - 2.0f * x, text, sizeof(text));
-   if (lines > (sm->gamepad ? 2u : 3u))
-      lines = sm->gamepad ? 2 : 3;
    p = text;
-   for (r = 0; r < lines && *p; r++)
+   for (r = 0; r < sm->start_lines && *p; r++)
    {
       size_t n = strcspn(p, "\n");
       strlcpy(line, p, MIN(n + 1, sizeof(line)));
       simple_text(sm, SIMPLE_FONT_FULL, line, x,
-            y0 + 43.0f * k * s + ((float)r + 0.5f) * line_h, dims,
+            y0 + SIMPLE_START_COPY * k * s + ((float)r + 0.5f) * line_h,
+            dims,
             SIMPLE_COL_MUTED, TEXT_ALIGN_LEFT);
       p += n;
       if (*p)
@@ -5166,6 +5273,27 @@ static const char *simple_option_word(const char *word)
    return word;
 }
 
+/* A Cores row's note; true to have it in the highlight. A system's is in
+ * its label (menu_displaylist.c). */
+static bool simple_cores_note(const file_list_t *list, size_t i,
+      const char *value, char *s, size_t len)
+{
+   const struct item_file *item = &list->list[i];
+   s[0] = '\0';
+   if (item->type != FILE_TYPE_DOWNLOAD_CORE)
+   {
+      if (item->alt && item->label)
+         simple_upper(s, item->label, len);
+      return item->entry_idx != 0;
+   }
+   /* RetroArch's mark for an installed core */
+   if (value[0])
+      strlcpy(s, "DOWNLOADED", len);
+   else if (item->entry_idx)
+      strlcpy(s, "RECOMMENDED", len);
+   return true;
+}
+
 static void simple_draw_rows(simple_handle_t *sm, gfx_display_t *p_disp,
       void *userdata, unsigned dims, file_list_t *list, size_t selection)
 {
@@ -5190,6 +5318,7 @@ static void simple_draw_rows(simple_handle_t *sm, gfx_display_t *p_disp,
       menu_entry_t *entry = &sm->entry;
       bool selected       = (i == selection);
       bool more           = !sm->is_home && i == sm->more_idx;
+      bool strong         = false;
 
       simple_entry_rect(sm, i, &top, &h);
       head  = simple_heading(sm, i);
@@ -5211,6 +5340,8 @@ static void simple_draw_rows(simple_handle_t *sm, gfx_display_t *p_disp,
       else
          simple_saf_name(entry->path);
       word = entry->rich_label[0] ? entry->rich_label : entry->path;
+      if (sm->cores && list->list[i].alt)
+         word = list->list[i].alt;
       if (sm->opts)
          word = simple_option_word(word);
       /* Whole rows only: a part row's centre can be under the header */
@@ -5282,6 +5413,9 @@ static void simple_draw_rows(simple_handle_t *sm, gfx_display_t *p_disp,
          simple_games_note(sm, list->list[i].label, note, sizeof(note));
       else if (sm->detail)
          simple_detail_note(sm, list->list[i].label, note, sizeof(note));
+      else if (sm->cores)
+         strong = simple_cores_note(list, i, entry->value, note,
+               sizeof(note));
       else if (entry->value[0] && !string_is_equal(entry->value, "..."))
          simple_upper(note, simple_option_word(entry->value), sizeof(note));
       else
@@ -5355,7 +5489,7 @@ static void simple_draw_rows(simple_handle_t *sm, gfx_display_t *p_disp,
          }
          simple_draw_word(sm, (i >= sm->sub_from && !sm->is_home)
                ? SIMPLE_FONT_FULL : word_font, word,
-               x, centre, h,
+               x, centre, sm->cores ? 0.0f : h,
                w - 2.0f * x - (note_w > 0.0f ? note_w + 16.0f * s : 0.0f),
                dims, (sm->opts_color && i < MENU_SIMPLE_COLOR_LAST)
                ? simple_accent[simple_pal == &simple_light][i]
@@ -5392,8 +5526,8 @@ static void simple_draw_rows(simple_handle_t *sm, gfx_display_t *p_disp,
       }
       /* A game's Play says so in the highlight */
       simple_note(sm, note, w - x, centre, dims,
-            (sm->detail && string_is_equal(list->list[i].label,
-               MENU_ENUM_LABEL_RUN_STR)) ? sm->accent
+            (strong || (sm->detail && string_is_equal(list->list[i].label,
+               MENU_ENUM_LABEL_RUN_STR))) ? sm->accent
             : ((SIMPLE_COL_DIM & ~0xFFu)
                | (uint32_t)(note_alpha * 255.0f + 0.5f)), TEXT_ALIGN_RIGHT);
    }

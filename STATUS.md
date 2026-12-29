@@ -11,8 +11,10 @@ menu, Light Mode, and Gamepad Mode.
 
 ## Done on the night of 28 to 29 Dec
 
-Nothing here is pushed. **None of it has been seen on a phone.** Checked in a
-Mac build against the build before; the Android test app builds.
+Nothing here is pushed. Checked in a Mac build against the build before. On
+the phone (29 Dec, RA TESTER), `test_simple_menu.sh` passes: Home, Settings,
+Help, Quick Setup's first step and Cancel, Games, Add Folder, Downloads with
+More open, Interface, and Gamepad Mode with the touch gamepad.
 
 - **In-game menu and paused Home** (`d9c4636f0c`): the game's name and picture
   at the top, tapped to resume; the options that were behind More are lower
@@ -48,6 +50,8 @@ damaged, and a core that needs no game.
 
 ## Known
 
+- After adding a file to `simple_fonts/` or `simple_images/`, run
+  `bundle_assets.sh` before building the APK, or the file is not in it.
 - Four highlight colors are under 4.5:1 for text in Light Mode: yellow,
   orange, blue and green.
 - In Gamepad Mode, Quick Setup's cards are cut off at the bottom of the menu.

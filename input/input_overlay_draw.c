@@ -143,7 +143,8 @@ void input_overlay_draw_font_free(overlay_draw_font_t *font)
 }
 
 bool input_overlay_draw_classify(const char *action, bool movable,
-      bool custom, const char *label, overlay_draw_t *out)
+      bool custom, const char *shape, const char *label,
+      overlay_draw_t *out)
 {
    static const struct
    {
@@ -199,11 +200,19 @@ bool input_overlay_draw_classify(const char *action, bool movable,
          out->label[0] = '\0';
          out->fit[0]   = '\0';
       }
+      if (shape && *shape)
+         out->shape = string_is_equal(shape, "rect")
+            ? OVERLAY_DRAW_RECT : OVERLAY_DRAW_ROUND;
       if (out->shape == OVERLAY_DRAW_NONE)
          return false;
    }
    if (label && *label)
+   {
       strlcpy(out->label, label, sizeof(out->label));
+      /* Longer than what its kind is sized by, so by itself */
+      if (*out->fit && strlen(label) > strlen(out->fit))
+         strlcpy(out->fit, label, sizeof(out->fit));
+   }
    return true;
 }
 
@@ -418,6 +427,77 @@ static void overlay_draw_label(float *cover, unsigned w, unsigned h,
    }
 }
 
+/* The symbol @label names, "@cross" and so on, over the w x h @cover,
+ * in the middle, as big as capitals @cap_px high look */
+static void overlay_draw_symbol(float *cover, unsigned w, unsigned h,
+      const char *label, float cap_px)
+{
+   static const float arrow[] = {
+      0.0f, -0.62f,  0.72f, 0.5f,  -0.72f, 0.5f };
+   static const float triangle[] = {
+      0.0f, -0.72f,  0.74f, 0.52f,  -0.74f, 0.52f };
+   unsigned x, y, i;
+   float pts[6];
+   const char *name = label + 1;
+   float half       = cap_px * 0.62f;
+   float line       = MAX(1.0f, cap_px * 0.075f);
+   bool circle      = string_is_equal(name, "circle");
+   bool cross       = string_is_equal(name, "cross");
+   bool square      = string_is_equal(name, "square");
+   bool outline     = string_is_equal(name, "triangle");
+
+   for (i = 0; i < 3; i++)
+   {
+      const float *from = outline ? triangle : arrow;
+      float px          = from[2 * i]     * cap_px;
+      float py          = from[2 * i + 1] * cap_px;
+      if (string_is_equal(name, "down"))
+         py = -py;
+      else if (string_is_equal(name, "left"))
+      {
+         float t = px;
+         px      = py;
+         py      = t;
+      }
+      else if (string_is_equal(name, "right"))
+      {
+         float t = px;
+         px      = -py;
+         py      = t;
+      }
+      pts[2 * i]     = px;
+      pts[2 * i + 1] = py;
+   }
+
+   for (y = 0; y < h; y++)
+      for (x = 0; x < w; x++)
+      {
+         float d;
+         float px = x + 0.5f - w * 0.5f;
+         float py = y + 0.5f - h * 0.5f;
+         if (circle)
+            d = (float)fabs(sqrt(px * px + py * py) - half) - line;
+         else if (square)
+            d = (float)fabs(overlay_draw_rounded(px, py,
+                     half * 0.9f, half * 0.9f, 0.0f)) - line;
+         else if (cross)
+         {
+            /* Turned an eighth, a plus */
+            float u = (float)fabs((px + py) * 0.70710678f);
+            float v = (float)fabs((px - py) * 0.70710678f);
+            float l = half * 1.27f;
+            d       = MIN(MAX(u - l, v - line), MAX(v - l, u - line));
+         }
+         else
+         {
+            d = overlay_draw_polygon(px, py, pts, 3);
+            if (outline)
+               d = (float)fabs(d) - line;
+         }
+         cover[y * w + x] = overlay_draw_clamp(0.5f - d);
+      }
+}
+
 bool input_overlay_draw_render(struct texture_image *img,
       const overlay_draw_t *draw, const overlay_draw_font_t *font)
 {
@@ -477,10 +557,15 @@ bool input_overlay_draw_render(struct texture_image *img,
        * with its Size, and kept inside it however narrow its Shape
        * makes it */
       float cap = MIN(pack_w, pack_h) * grow
-         * ((*draw->fit || strlen(draw->label) <= 2) ? 0.39f : 0.255f);
+         * ((    *draw->fit || *draw->label == '@'
+              || strlen(draw->label) <= 2) ? 0.39f : 0.255f);
       cap       = MIN(cap, short_px * 0.72f);
-      overlay_draw_label(cover, w, h, draw->label, draw->fit, font, cap,
-            (draw->shape == OVERLAY_DRAW_RECT ? 0.8f : 0.72f) * w);
+      if (*draw->label == '@' && draw->label[1])
+         overlay_draw_symbol(cover, w, h, draw->label,
+               MIN(cap, short_px * 0.5f));
+      else
+         overlay_draw_label(cover, w, h, draw->label, draw->fit, font, cap,
+               (draw->shape == OVERLAY_DRAW_RECT ? 0.8f : 0.72f) * w);
    }
 
    for (y = 0; y < h; y++)

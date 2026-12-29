@@ -15743,7 +15743,7 @@ MSG_HASH(
    )
 MSG_HASH(
    MENU_ENUM_SUBLABEL_OVERLAY_LAYOUT_PROFILE_LOAD,
-   "Switch gamepads, like the overlay preset: for the running content until it closes, kept by saving a core or game override; with no content, for all content without an override of its own. Any RetroArch can load a gamepad as an overlay preset."
+   "Switch gamepads, like the overlay preset: for the running content until it closes, kept by saving a core or game override; with no content, for all content without an override of its own. With Default, systems that have a gamepad of their own start on that. Any RetroArch can load a gamepad as an overlay preset."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_OVERLAY_LAYOUT_PROFILE_DELETE,
@@ -15759,7 +15759,7 @@ MSG_HASH(
    )
 MSG_HASH(
    MENU_ENUM_SUBLABEL_OVERLAY_RESET_LAYOUT,
-   "Put Default back as it comes and use it for all content without an override of its own. A deleted Nintendo DS or 3DS gamepad comes back too."
+   "Put the built-in gamepad shown back as it comes. With Default or one of your own shown, reset Default and use it for all content without an override of its own. Deleted built-in gamepads come back too."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_INPUT_OVERLAY_DPAD_METHOD,
@@ -33226,6 +33226,14 @@ MSG_HASH(
    "Press again to reset Default and use it for all content..."
    )
 MSG_HASH(
+   MSG_OVERLAY_LAYOUT_RESET_SHOWN,
+   "%s reset."
+   )
+MSG_HASH(
+   MSG_OVERLAY_LAYOUT_RESET_SHOWN_CONFIRM,
+   "Press again to put this gamepad back as it came..."
+   )
+MSG_HASH(
    MSG_OVERLAY_LAYOUT_SCOPE_ALL,
    "All Content"
    )
@@ -33932,6 +33940,10 @@ MSG_HASH(
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_GAMEPAD_RESET_ASK,
    "Reset Default and use it for all games?"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_GAMEPAD_RESET_SHOWN_ASK,
+   "Put this gamepad back as it came?"
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_GAMEPAD_DELETE_ASK,

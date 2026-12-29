@@ -662,6 +662,7 @@ static bool task_overlay_load_desc_drawn(
    char key[64];
    char spec[256];
    char label[32];
+   char shape[16];
    char name[96];
    char *tok[6];
    char *p;
@@ -749,13 +750,16 @@ static bool task_overlay_load_desc_drawn(
    label[0] = '\0';
    snprintf(key, sizeof(key), "overlay%u_desc%u_label", ol_idx, desc_idx);
    config_get_array(conf, key, label, sizeof(label));
+   shape[0] = '\0';
+   snprintf(key, sizeof(key), "overlay%u_desc%u_draw", ol_idx, desc_idx);
+   config_get_array(conf, key, shape, sizeof(shape));
 
    {
       unsigned custom = 0;
       snprintf(key, sizeof(key), "overlay%u_desc%u_custom", ol_idx, desc_idx);
       config_get_uint(conf, key, &custom);
       if (!input_overlay_draw_classify(tok[0], movable, custom != 0,
-               label, &draw))
+               shape, label, &draw))
          return false;
    }
 
@@ -1233,6 +1237,16 @@ static bool task_overlay_load_desc(
       if (config_get_uint(conf, overlay_key, &custom))
          desc->custom = (uint16_t)custom;
    }
+   /* What the button and the control it is in are called, where the
+    * system's own names are not what the buttons send */
+   desc->control_name[0] = '\0';
+   strlcpy_lit(overlay_key + _len, "_name", sizeof(overlay_key) - _len);
+   config_get_array(conf, overlay_key, desc->control_name,
+         sizeof(desc->control_name));
+   desc->control_group[0] = '\0';
+   strlcpy_lit(overlay_key + _len, "_group", sizeof(overlay_key) - _len);
+   config_get_array(conf, overlay_key, desc->control_group,
+         sizeof(desc->control_group));
    desc->custom_label[0]   = '\0';
    desc->custom_gamepad[0] = '\0';
    if (desc->custom)

@@ -2499,6 +2499,8 @@ bool input_overlay_layout_control_toggle(unsigned i);
 
 /* Forgets the layout of the scope chosen and reloads the overlay. */
 void input_overlay_layout_reset(void);
+/* Whether that resets the built-in gamepad shown, not Default */
+bool input_overlay_layout_reset_shown(void);
 
 /* Whether the overlay's buttons are drawn rather than images, and the
  * switch between the two, kept in the layout of the scope chosen */

@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" alt="RetroArch Simple icon">
+
 # RetroArch Simple
 
 > **Disclaimer:** this fork was made with [Claude Code](https://claude.com/claude-code),

@@ -38,8 +38,8 @@ Test APKs are labelled with what they test, so they can be told apart.
   It starts in the simple driver with the Simple layout. It keeps the id
   the test app had, `com.retroarch.custom.simpletest`, so it installs over
   it. "RetroArch Custom" (`com.retroarch.custom`) is no longer built. The
-  violet icon shows on Android 8 and later; older versions show the normal
-  one.
+  icon is RetroArch's logo in square blocks, on near black (#17181D), in
+  `res-tester/`, and as a picture in `docs/icon.png`.
 
   Test builds are signed with `~/.android/ra-tester.keystore`, a debug
   key kept outside the repository (another path can be given with

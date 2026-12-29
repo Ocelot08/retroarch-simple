@@ -66,15 +66,14 @@ RetroArch's full settings are still there, under **All Settings**.
 
 - **Cores** lists systems by name, with a suggested emulator for each, instead
   of one long list of emulators.
-- **A game's page** has what you'd do with a game: play it, favorite it, or
-  pick its emulator.
+- **Systems** sorts your games by console, with covers and a count for each.
 - **The menu in a game** starts with resuming, saving and loading.
 
 <table>
   <tr>
     <td align="center" width="25%"><img src="docs/simple-menu/settings.png" width="180" alt="Settings, in short groups"><br>Settings</td>
     <td align="center" width="25%"><img src="docs/simple-menu/cores.png" width="180" alt="Cores, a list of systems with the suggested emulator beside each"><br>Cores</td>
-    <td align="center" width="25%"><img src="docs/simple-menu/game-page.png" width="180" alt="A game's page, with Play, Favorite, Emulator and Information"><br>A game's page</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/systems.png" width="180" alt="Systems, a card for each console with its covers and number of games"><br>Systems</td>
     <td align="center" width="25%"><img src="docs/simple-menu/game-menu.png" width="180" alt="The menu in a game, with Resume, Save State and Load State"><br>Menu in a game</td>
   </tr>
 </table>

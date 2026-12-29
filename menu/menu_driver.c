@@ -6115,10 +6115,14 @@ unsigned menu_event(
          RETRO_DEVICE_ID_JOYPAD_B : RETRO_DEVICE_ID_JOYPAD_A;
    unsigned menu_cancel_btn                        = swap_ok_cancel_btns ?
          RETRO_DEVICE_ID_JOYPAD_A : RETRO_DEVICE_ID_JOYPAD_B;
+   /* A press on the simple driver's page is its own, not OK on the
+    * selected row: lifted over a page the tap has opened, it would run
+    * that page's Resume. */
    unsigned ok_current                             =
             BIT256_GET_PTR(p_input, menu_ok_btn)
          || (   (pointer_hw_state->flags & MENU_INP_PTR_FLG_PRESS_SELECT)
-             && !menu_driver_state.dialog_st.confirm_cmd);
+             && !menu_driver_state.dialog_st.confirm_cmd
+             && !string_is_equal(menu_driver_ident(), "simple"));
    unsigned ok_trigger                             = ok_current & ~ok_old;
    unsigned ok_trigger_release                     = !ok_current && ok_old;
    static unsigned navigation_initial              = 0;
@@ -7768,15 +7772,20 @@ void retroarch_menu_running(void)
             &runloop_st->frontend_key_event,
             true);
 
-      /* Simple layout opens on the Game menu while a game runs */
+      /* Simple layout opens on the Game menu while a game runs, whatever
+       * page the menu was closed on */
       if (     settings->uints.menu_layout == MENU_LAYOUT_SIMPLE
             && (runloop_get_flags() & RUNLOOP_FLAG_CORE_RUNNING)
             && !retroarch_ctl(RARCH_CTL_IS_DUMMY_CORE, NULL)
-            && menu_st->entries.list
-            && MENU_LIST_GET_STACK_SIZE(menu_st->entries.list, 0) <= 1)
+            && menu_st->entries.list)
       {
-         bool flush_stack = false;
-         menu_driver_ctl(RARCH_MENU_CTL_SET_PENDING_QUICK_MENU, &flush_stack);
+         const char *label = NULL;
+         bool flush_stack  =
+               MENU_LIST_GET_STACK_SIZE(menu_st->entries.list, 0) > 1;
+         menu_entries_get_last_stack(NULL, &label, NULL, NULL, NULL);
+         if (!string_is_equal(label, MENU_ENUM_LABEL_CONTENT_SETTINGS_STR))
+            menu_driver_ctl(RARCH_MENU_CTL_SET_PENDING_QUICK_MENU,
+                  &flush_stack);
       }
    }
 

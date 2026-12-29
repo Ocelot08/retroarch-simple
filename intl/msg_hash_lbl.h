@@ -1840,18 +1840,6 @@ MSG_HASH(
    "simple_game_options"
    )
 MSG_HASH(
-   MENU_ENUM_LABEL_SIMPLE_MORE,
-   "simple_more"
-   )
-MSG_HASH(
-   MENU_ENUM_LABEL_SIMPLE_HOME,
-   "simple_home"
-   )
-MSG_HASH(
-   MENU_ENUM_LABEL_DEFERRED_SIMPLE_MORE_LIST,
-   "deferred_simple_more_list"
-   )
-MSG_HASH(
    MENU_ENUM_LABEL_SIMPLE_GAMES_MORE,
    "simple_games_more"
    )

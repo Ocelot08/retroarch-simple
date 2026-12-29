@@ -33446,22 +33446,6 @@ MSG_HASH(
    "About"
    )
 MSG_HASH(
-   MENU_ENUM_LABEL_VALUE_SIMPLE_MORE,
-   "More"
-   )
-MSG_HASH(
-   MENU_ENUM_SUBLABEL_SIMPLE_MORE,
-   "Everything else for this game: screenshots, favorites, cheats, rewind, latency and saved settings."
-   )
-MSG_HASH(
-   MENU_ENUM_LABEL_VALUE_SIMPLE_HOME,
-   "Home"
-   )
-MSG_HASH(
-   MENU_ENUM_SUBLABEL_SIMPLE_HOME,
-   "The top of the menu, for games, downloads, settings and help. The game stays paused."
-   )
-MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_GAMES_MORE,
    "More"
    )
@@ -33924,6 +33908,10 @@ MSG_HASH(
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_UPDATE_SLANG,
    "Slang Shaders"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_MORE_OPTIONS,
+   "More Options"
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_FILES_ART,

@@ -2,180 +2,112 @@
 
 # RetroArch Simple
 
-> **Disclaimer:** this fork was made with [Claude Code](https://claude.com/claude-code),
+**RetroArch, made simple for your phone.**
+
+RetroArch Simple is a version of
+[RetroArch](https://github.com/libretro/RetroArch) for Android phones. It has
+the same emulators underneath, with a guided setup, a cleaner menu and touch
+controls you can arrange yourself.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/simple-menu/quick-setup.png" width="200" alt="Quick Setup asking what kind of menu layout, Touchscreen or Controller"><br>Quick Setup</td>
+    <td align="center"><img src="docs/simple-menu/home.png" width="200" alt="Home, with the last game to continue, Games, Downloads, Settings and Help"><br>Home</td>
+    <td align="center"><img src="docs/simple-menu/games.png" width="200" alt="Games, with rows of recent and favorite games"><br>Games</td>
+    <td align="center"><img src="docs/simple-menu/editor.png" width="200" alt="The touch controls editor over a game, with its bar and grid"><br>Touch controls editor</td>
+  </tr>
+</table>
+
+> **Note:** this fork was made with [Claude Code](https://claude.com/claude-code),
 > Anthropic's AI coding tool. Its changes to RetroArch were written by
 > Claude Code at the repository owner's direction. It is not affiliated
 > with or supported by the RetroArch/libretro project.
 
-A fork of [RetroArch](https://github.com/libretro/RetroArch) for Android
-phones, built around editing the on-screen touch controls. Everything
-else is RetroArch as it is upstream; see the
-[RetroArch repository](https://github.com/libretro/RetroArch) and
-[libretro documentation](https://docs.libretro.com/) for the rest.
+## What's special about it
 
-## What's new in this fork
+### Get started quickly
 
-### Touch layout editor
+Quick Setup opens the first time you start the app, and walks you through:
 
-Found under **Settings → User Interface → On-Screen Overlay → Touch
-Layout**, or **Quick Menu → On-Screen Overlay → Touch Layout** in a game.
+1. **Your menu:** touchscreen or controller.
+2. **Your games:** pick a folder, and your games are found and sorted by system.
+3. **Your emulators:** it suggests one (a "core") for each system it found, and
+   downloads them for you.
+4. **Anything missing:** it tells you if a system needs extra BIOS files.
 
-- **Edit Layout**: drag the overlay's controls to new places, with or
-  without a game running. A control moves with everything that belongs
-  to it, so a D-pad or face-button cluster moves as one. Controls do
-  nothing while being edited.
-- **Grid**: the middle of a control snaps to a grid of 50 square cells
-  along the long side of the screen, drawn while editing.
-- **Sizing**: tap a control (or a whole D-pad or face-button cluster)
-  to select it; a panel opens under the editor bar with a **Size**
-  slider, notched in half grid cells, and a **Shape** slider from wider
-  to taller, original in the middle. **Reset** puts it back as the
-  overlay made it, **Done** closes the panel.
-- **Game screen**: the screen is the dashed box behind the controls.
-  Tap it to select it, then drag it (snapped to the grid) or set its
-  **Width** and **Height** in grid cells. The game keeps its shape
-  inside it, and the menu follows it too. **Reset** keeps the width
-  and sets the height to the game's own shape, so no bars are left.
-- **Editor bar**, movable by its grip:
-  - **Save**: keep the changes and go to the menu.
-  - **Cancel**: go back to the last saved layout and go to the menu.
-  - **Controls**: the same list as the menu's, as part of the same
-    edit (Cancel undoes what was added too). Drag the list to scroll
-    it; tap a row to toggle it.
-  - **Half grid**: snap to half cells.
-  - **Analog**: switch to the overlay's analog-stick page, or back to
-    the D-pad page, so either one can be laid out.
-- **Button Style**, for all the buttons of the gamepad shown, the
-  settings that apply showing only:
-  - **Drawn Buttons** (on by default): the face buttons, shoulder
-    buttons, Start, Select, D-pad and sticks are drawn in code, with
-    their labels as text in the menu's font, rather than shown from the
-    overlay's images. They stay sharp at any size, and a button made
-    wider or taller keeps round ends and upright letters: it is drawn
-    again when a slider is let go. Hotkeys (menu, fast-forward, save
-    state, ...) keep their icons, in either style. Off shows the images,
-    and nothing else here.
-  - **Style**: Outline (dark buttons, light outline and labels) or
-    Filled (light buttons, dark labels).
-  - **Stroke Width** (Outline): the outline of every drawn button, from
-    a list of 0 to 20 pixels (6 by default), whatever its size; 0 for
-    none.
-  - **Fill Opacity** (Outline): how solid the dark middle is, from a
-    list of 0.00 to 1.00 as Overlay Opacity, which applies on top. The outline and
-    label stay solid.
-- **Toggle Controls**: every control in one list, each on or off. First the
-  controls of the page shown, then those the overlay has on its other
-  pages (an analog stick, save/load state, turbo, the keyboard, ...),
-  then each D-pad arrow and face button on its own, next to the
-  cluster. Switching on one the page doesn't have yet adds it in the
-  middle of the screen, to be dragged into place, on every page of the
-  screen's shape (the D-pad, analog and expanded pages).
-- **Custom Buttons**: buttons of your own. **New Custom Button**: pick
-  what it sends (a button of the gamepad, a hotkey such as
-  fast-forward or save state, or a gamepad to switch to), then type
-  its label, say "C" sending L1. A gamepad button switches when let go
-  of, as Load Gamepad does: until the game closes, or kept with an
-  override. It is drawn round with its label and appears in the middle of the
-  screen, to be placed and sized in Edit Layout like any control. Each
-  one listed opens **Label**, **Input** and **Remove**. They are kept
-  in the gamepad, as plain overlay buttons other RetroArch can use
-  too (with a blank button image, as only this build draws labels).
-- **Hide**: with the controls hidden (the page the hide button goes
-  to), the menu can be used by touch again, apart from the show button.
-- **Gamepads**: what you lay out is a gamepad, an overlay preset of its
-  own (RetroArch's word for an overlay config). Twenty come built in:
-  **Default**, **Nintendo DS**, **Nintendo 3DS**, **Game Boy**, **Game
-  Boy Advance**, **NES**, **SNES**, **Nintendo 64**, **GameCube**,
-  **Genesis**, **Genesis 6-Button**, **Saturn**, **Dreamcast**, **Master
-  System & Game Gear**, **PlayStation** (1 and 2), **PSP**, **PC
-  Engine**, **Neo Geo**, **Neo Geo Pocket** and **Arcade**. A game
-  starts on its system's gamepad while Default is the gamepad for all
-  content, and any other game on Default. Loading another gamepad with
-  no game running uses that one for everything; a core or game gets its
-  own by an override, below. Turn off Autoload Preferred Overlay to have
-  Default everywhere. Genesis 6-Button is never picked by itself.
-  - **Edit Layout** changes the gamepad shown, for everything using it.
-  - **Save as Gamepad**: a copy of the gamepad shown, as laid out, to
-    lay out apart, say for one game.
-  - **Load Gamepad**: switch gamepads, the way RetroArch's Overlay
-    Preset works; the one in use is ticked. While a game runs, the
-    change lasts until it closes; to keep it, save an override (Quick
-    Menu > Overrides > Save Core Overrides or Save Game Overrides), as
-    for melonDS with Nintendo DS, or a Saturn core with a gamepad of
-    your own. With no game running, it is the gamepad for all content
-    that has no override of its own. Picking a gamepad
-    file as Overlay Preset (Settings > User Interface > On-Screen
-    Overlay) does the same; the files are in `overlays/gamepads/custom`.
-  - **Delete Gamepad**: delete any gamepad but Default, a built-in one
-    too, after asking. If it is the one shown, the controls change at
-    once to the gamepad for all content, or Default.
-  - **Reset Gamepad**, after asking: put Default back as this build
-    ships it (`system_overlays/Default.cfg`, a layout of Neo RetroPad's
-    portrait pages; without it, Neo RetroPad as it is) and make it the gamepad for all content without
-    an override of its own; deleted built-in ones come back too. In a
-    game shown on its system's gamepad, it puts back that one instead.
-  - **Export Gamepads**: copy every gamepad, and the images by it, to
-    the RetroArch folder on shared storage, `RetroArch/overlay`
-    (`/storage/emulated/0/RetroArch/overlay` on a phone), where a file
-    manager or another app can reach them. The gamepads themselves are
-    kept in the app's private data, which only RetroArch reaches.
-  - **Import Gamepad**: browse to a gamepad file (`.cfg`), starting in
-    that folder, and after asking, copy it in among the gamepads; one of
-    the same name is replaced.
+You can run it again from **Help**. Games and BIOS files are not included.
 
-#### Screenshots
+### Find things faster
 
-Portrait, with the Default gamepad (drawn from the bundled Neo RetroPad
-overlay) and the Highlighter theme.
+Home has four choices: **Games**, **Downloads**, **Settings** and **Help**, plus
+**Continue** for your last game. Common options come first, and many less-used
+ones are under **More**. RetroArch's full settings are still there, under **All
+Settings**.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/touch-layout/touch-layout-menu.png" width="200" alt="Touch Layout menu"><br>Touch Layout menu</td>
-    <td align="center"><img src="docs/touch-layout/editor.png" width="200" alt="Layout editor with its bar, grid and the game screen box"><br>Editor, bar and grid</td>
-    <td align="center"><img src="docs/touch-layout/editor-size.png" width="200" alt="Face buttons selected, with Size and Shape sliders"><br>Size and Shape</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/touch-layout/custom-buttons.png" width="200" alt="Custom Buttons menu, with C sending L1 and DS switching gamepads"><br>Custom buttons</td>
-    <td align="center"><img src="docs/touch-layout/button-style-filled.png" width="200" alt="Button Style set to Filled"><br>Filled style</td>
-    <td align="center"><img src="docs/touch-layout/load-gamepad.png" width="200" alt="Load Gamepad, with the gamepad in use ticked"><br>Load Gamepad</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/touch-layout/ds-gamepad.png" width="200" alt="Nintendo DS gamepad in a game"><br>Nintendo DS gamepad</td>
-    <td></td>
-    <td></td>
+    <td align="center"><img src="docs/simple-menu/settings.png" width="200" alt="Settings, in short groups"><br>Settings</td>
+    <td align="center"><img src="docs/simple-menu/game-list.png" width="200" alt="The list of Game Boy Advance games"><br>A system's games</td>
+    <td align="center"><img src="docs/simple-menu/game-menu.png" width="200" alt="The menu in a game, with Resume, Save State and Load State"><br>Menu in a game</td>
   </tr>
 </table>
 
-Gamepads are kept in `overlays/gamepads/custom/` as ordinary overlay
-config files, which any RetroArch can load: buttons where you put them,
-with RetroArch's standard images. This build draws its own buttons in
-their place, from extra settings other versions ignore (`_pack`,
-`_label`, `_custom`, `_gamepad`, `overlay_button_style`, ...). Which
-gamepad a core or game uses is kept the way RetroArch keeps an overlay
-preset: in core and game overrides (`input_overlay`).
+### A new design
 
-### Android defaults
+The menu was redesigned for phones, with large text and your games' box art.
 
-- Installs as **RetroArch Simple** (`com.retroarch.custom.simpletest`), with
-  a violet icon, alongside the Play Store builds.
-- The redesigned Simple menu is the default. RGUI has the bundled **Highlighter** theme
-  (**My Theme** is also included), without the menu border.
-- The touch controls stay shown over the menu.
-- A game starts on the built-in gamepad of its system, if there is one,
-  or on Default (Neo RetroPad). Upstream picks its own overlay for some
-  75 systems; this build uses only its own, kept in
-  `overlays/gamepads/Named_Overlays_Custom` and made by
-  `system_overlays/make_overlays.py`. The Nintendo DS and 3DS ones
-  follow the layouts of RetroArch's DS and 3DS overlays. All use
-  pictures from, or drawn after, RetroArch's
-  [common-overlays](https://github.com/libretro/common-overlays)
-  (CC BY 4.0).
-- Menu assets, overlays, controller profiles and core info files are
+- **Light and dark modes**, and a choice of highlight colors.
+- **Gamepad Mode**, a layout made for using the menu with a controller.
+- RetroArch's other menus are still included, if you prefer one of them.
+
+### Touch controls you can edit
+
+- **Move and resize** any button, and the game screen too.
+- **Add your own buttons**, such as fast-forward or save state, and turn off
+  the ones you don't use.
+- **Change the style** to outlined or filled buttons, which stay sharp at any size.
+- **Save different layouts**, and use one for a single game or emulator.
+- **Start with 20 built-in gamepads.** Games start on the one for their system
+  when there is one.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/simple-menu/in-game.png" width="200" alt="A Game Boy Advance game with its touch controls"><br>In a game</td>
+    <td align="center"><img src="docs/simple-menu/editor-size.png" width="200" alt="The face buttons selected, with Size and Shape sliders"><br>Size and shape</td>
+    <td align="center"><img src="docs/simple-menu/editor-controls.png" width="200" alt="The list of controls, each on or off"><br>Turn controls on or off</td>
+  </tr>
+</table>
+
+See the [touch layout editor guide](docs/touch-layout/README.md) for everything
+it can do.
+
+## Get the app
+
+There is no ready-made download yet, so for now you
+[build it yourself](#building-the-android-apk). It is for 64-bit (arm64) Android
+phones, and installs beside RetroArch from the Play Store.
+
+For help with RetroArch itself, see the
+[libretro documentation](https://docs.libretro.com/).
+
+## Details
+
+- The app's id is `com.retroarch.custom.simpletest`.
+- Menu assets, touch controls, controller profiles and core info files are
   bundled in the APK.
+- Saves, save states and game lists are kept in the `RetroArch` folder in the
+  phone's storage.
+- The built-in gamepads are made by
+  `pkg/android/phoenix/system_overlays/make_overlays.py`. The Nintendo DS and
+  3DS ones follow the layouts of RetroArch's DS and 3DS overlays. All use
+  pictures from, or drawn after, RetroArch's
+  [common-overlays](https://github.com/libretro/common-overlays) (CC BY 4.0).
+- How the menu was designed and built is in
+  [docs/menu-redesign](docs/menu-redesign/README.md).
 
 ## Roadmap
 
-Planned features are listed in [ROADMAP.md](ROADMAP.md).
+What was planned for the touch layout editor, and what is built, is in [ROADMAP.md](ROADMAP.md).
 
 ## Building the Android APK
 

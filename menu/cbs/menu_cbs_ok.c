@@ -479,8 +479,6 @@ static enum msg_hash_enums action_ok_dl_to_enum(unsigned lbl)
          return MENU_ENUM_LABEL_DEFERRED_SIMPLE_SETTINGS_LIST;
       case ACTION_OK_DL_SIMPLE_HELP_LIST:
          return MENU_ENUM_LABEL_DEFERRED_SIMPLE_HELP_LIST;
-      case ACTION_OK_DL_SIMPLE_MORE_LIST:
-         return MENU_ENUM_LABEL_DEFERRED_SIMPLE_MORE_LIST;
       case ACTION_OK_DL_SIMPLE_GAMES_MORE_LIST:
          return MENU_ENUM_LABEL_DEFERRED_SIMPLE_GAMES_MORE_LIST;
       case ACTION_OK_DL_SIMPLE_CONTROLS_LIST:
@@ -1992,7 +1990,6 @@ int generic_action_ok_displaylist_push(
       case ACTION_OK_DL_SIMPLE_GAMES_LIST:
       case ACTION_OK_DL_SIMPLE_SETTINGS_LIST:
       case ACTION_OK_DL_SIMPLE_HELP_LIST:
-      case ACTION_OK_DL_SIMPLE_MORE_LIST:
       case ACTION_OK_DL_SIMPLE_GAMES_MORE_LIST:
       case ACTION_OK_DL_SIMPLE_CONTROLS_LIST:
       case ACTION_OK_DL_SIMPLE_SCREEN_LIST:
@@ -2251,7 +2248,6 @@ static const ok_dl_map_t ok_dl_map[] = {
    { MENU_ENUM_LABEL_SIMPLE_INTERFACE, ACTION_OK_DL_SIMPLE_INTERFACE_LIST },
    { MENU_ENUM_LABEL_SIMPLE_SETTINGS, ACTION_OK_DL_SIMPLE_SETTINGS_LIST },
    { MENU_ENUM_LABEL_SIMPLE_HELP, ACTION_OK_DL_SIMPLE_HELP_LIST },
-   { MENU_ENUM_LABEL_SIMPLE_MORE, ACTION_OK_DL_SIMPLE_MORE_LIST },
    { MENU_ENUM_LABEL_SIMPLE_GAMES_MORE, ACTION_OK_DL_SIMPLE_GAMES_MORE_LIST },
    { MENU_ENUM_LABEL_SETTINGS_VIEWS_SETTINGS, ACTION_OK_DL_SETTINGS_VIEWS_SETTINGS_LIST },
    { MENU_ENUM_LABEL_QUICK_MENU_VIEWS_SETTINGS, ACTION_OK_DL_QUICK_MENU_VIEWS_SETTINGS_LIST },
@@ -9686,13 +9682,6 @@ static int action_ok_simple_setup(const char *path,
    return 0;
 }
 
-static int action_ok_simple_home(const char *path,
-      const char *label, unsigned type, size_t idx, size_t entry_idx)
-{
-   menu_entries_flush_stack(MENU_ENUM_LABEL_MAIN_MENU_STR, 0);
-   return 0;
-}
-
 /* As changing Menu Layout does, from the top of the menu */
 #ifdef ANDROID
 /* As in menu_setting.c: platform_unix.h brings in JNI */
@@ -11267,7 +11256,6 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
          {MENU_ENUM_LABEL_SIMPLE_ABOUT, action_ok_simple_alias},
          {MENU_ENUM_LABEL_SIMPLE_GAME_MENU, action_ok_simple_alias},
          {MENU_ENUM_LABEL_SIMPLE_GAME_OPTIONS, action_ok_simple_alias},
-         {MENU_ENUM_LABEL_SIMPLE_HOME, action_ok_simple_home},
          {MENU_ENUM_LABEL_SIMPLE_CLASSIC, action_ok_simple_classic},
          {MENU_ENUM_LABEL_SIMPLE_SETUP, action_ok_simple_setup},
          {MENU_ENUM_LABEL_SIMPLE_SETUP_START, action_ok_simple_setup},

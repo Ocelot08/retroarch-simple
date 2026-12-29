@@ -4932,99 +4932,6 @@ static int menu_displaylist_parse_horizontal_list(
    return 0;
 }
 
-/* Simple layout's Game menu, in place of the Quick Menu's rows; More
- * holds the Quick Menu as it is */
-static unsigned menu_displaylist_parse_simple_game_menu(
-      file_list_t *list, settings_t *settings)
-{
-   unsigned count      = 0;
-   bool kiosk          = settings->bools.kiosk_mode_enable;
-   rarch_system_info_t *sys_info = &runloop_state_get_ptr()->system;
-
-   if (retroarch_ctl(RARCH_CTL_IS_DUMMY_CORE, NULL))
-      return 0;
-
-   if (menu_entries_append(list,
-            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_RESUME_CONTENT),
-            MENU_ENUM_LABEL_RESUME_CONTENT_STR,
-            MENU_ENUM_LABEL_RESUME_CONTENT,
-            MENU_SETTING_ACTION_RUN, 0, 0, NULL))
-      count++;
-
-   if (core_info_current_supports_savestate())
-   {
-      if (menu_entries_append(list,
-               msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SAVE_STATE),
-               MENU_ENUM_LABEL_SAVE_STATE_STR,
-               MENU_ENUM_LABEL_SAVE_STATE,
-               MENU_SETTING_ACTION_SAVESTATE, 0, 0, NULL))
-         count++;
-      if (menu_entries_append(list,
-               msg_hash_to_str(MENU_ENUM_LABEL_VALUE_LOAD_STATE),
-               MENU_ENUM_LABEL_LOAD_STATE_STR,
-               MENU_ENUM_LABEL_LOAD_STATE,
-               MENU_SETTING_ACTION_LOADSTATE, 0, 0, NULL))
-         count++;
-      if (MENU_DISPLAYLIST_PARSE_SETTINGS_ENUM(list,
-               MENU_ENUM_LABEL_STATE_SLOT, PARSE_ONLY_INT, true) == 0)
-         count++;
-   }
-
-   if (disk_control_enabled(&sys_info->disk_control))
-      if (menu_entries_append(list,
-               msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_CHANGE_DISC),
-               MENU_ENUM_LABEL_DISK_OPTIONS_STR,
-               MENU_ENUM_LABEL_DISK_OPTIONS,
-               MENU_SETTING_ACTION_CORE_DISK_OPTIONS, 0, 0, NULL))
-         count++;
-
-   if (!kiosk)
-   {
-      if (menu_entries_append(list,
-               msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_CONTROLS),
-               MENU_ENUM_LABEL_SIMPLE_GAME_CONTROLS_STR,
-               MENU_ENUM_LABEL_SIMPLE_GAME_CONTROLS,
-               MENU_SETTING_ACTION, 0, 0, NULL))
-         count++;
-      if (menu_entries_append(list,
-               msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_SCREEN),
-               MENU_ENUM_LABEL_SIMPLE_GAME_SCREEN_STR,
-               MENU_ENUM_LABEL_SIMPLE_GAME_SCREEN,
-               MENU_SETTING_ACTION, 0, 0, NULL))
-         count++;
-
-      if (menu_entries_append(list,
-               msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_GAME_OPTIONS),
-               MENU_ENUM_LABEL_SIMPLE_GAME_OPTIONS_STR,
-               MENU_ENUM_LABEL_SIMPLE_GAME_OPTIONS,
-               MENU_SETTING_ACTION, 0, 0, NULL))
-         count++;
-   }
-
-   if (menu_entries_append(list,
-            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_MORE),
-            MENU_ENUM_LABEL_SIMPLE_MORE_STR,
-            MENU_ENUM_LABEL_SIMPLE_MORE,
-            MENU_SETTING_ACTION, 0, 0, NULL))
-      count++;
-
-   if (menu_entries_append(list,
-            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_HOME),
-            MENU_ENUM_LABEL_SIMPLE_HOME_STR,
-            MENU_ENUM_LABEL_SIMPLE_HOME,
-            MENU_SETTING_ACTION, 0, 0, NULL))
-      count++;
-
-   if (menu_entries_append(list,
-            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_CLOSE_GAME),
-            MENU_ENUM_LABEL_CLOSE_CONTENT_STR,
-            MENU_ENUM_LABEL_CLOSE_CONTENT,
-            MENU_SETTING_ACTION_CLOSE, 0, 0, NULL))
-      count++;
-
-   return count;
-}
-
 static int menu_displaylist_parse_load_content_settings(
       file_list_t *list, settings_t *settings,
       bool horizontal)
@@ -5422,6 +5329,118 @@ static int menu_displaylist_parse_load_content_settings(
       }
 #endif
    }
+
+   return count;
+}
+
+/* Simple layout's Game menu: what is used most, then the Quick Menu's
+ * other rows, which the simple driver puts under More Options */
+static unsigned menu_displaylist_parse_simple_game_menu(
+      file_list_t *list, settings_t *settings)
+{
+   size_t i, j, from;
+   unsigned count      = 0;
+   bool kiosk          = settings->bools.kiosk_mode_enable;
+   rarch_system_info_t *sys_info = &runloop_state_get_ptr()->system;
+
+   static const enum msg_hash_enums above[] = {
+      MENU_ENUM_LABEL_RESUME_CONTENT,
+      MENU_ENUM_LABEL_CLOSE_CONTENT,
+      MENU_ENUM_LABEL_SAVE_STATE,
+      MENU_ENUM_LABEL_LOAD_STATE,
+      MENU_ENUM_LABEL_STATE_SLOT,
+      MENU_ENUM_LABEL_SAVESTATE_LIST,
+      MENU_ENUM_LABEL_CORE_OPTIONS,        /* Game Options */
+      MENU_ENUM_LABEL_CORE_INPUT_REMAPPING_OPTIONS,
+      MENU_ENUM_LABEL_DISK_OPTIONS
+   };
+
+   if (retroarch_ctl(RARCH_CTL_IS_DUMMY_CORE, NULL))
+      return 0;
+
+   if (menu_entries_append(list,
+            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_RESUME_CONTENT),
+            MENU_ENUM_LABEL_RESUME_CONTENT_STR,
+            MENU_ENUM_LABEL_RESUME_CONTENT,
+            MENU_SETTING_ACTION_RUN, 0, 0, NULL))
+      count++;
+
+   if (core_info_current_supports_savestate())
+   {
+      if (menu_entries_append(list,
+               msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SAVE_STATE),
+               MENU_ENUM_LABEL_SAVE_STATE_STR,
+               MENU_ENUM_LABEL_SAVE_STATE,
+               MENU_SETTING_ACTION_SAVESTATE, 0, 0, NULL))
+         count++;
+      if (menu_entries_append(list,
+               msg_hash_to_str(MENU_ENUM_LABEL_VALUE_LOAD_STATE),
+               MENU_ENUM_LABEL_LOAD_STATE_STR,
+               MENU_ENUM_LABEL_LOAD_STATE,
+               MENU_SETTING_ACTION_LOADSTATE, 0, 0, NULL))
+         count++;
+      if (MENU_DISPLAYLIST_PARSE_SETTINGS_ENUM(list,
+               MENU_ENUM_LABEL_STATE_SLOT, PARSE_ONLY_INT, true) == 0)
+         count++;
+   }
+
+   if (disk_control_enabled(&sys_info->disk_control))
+      if (menu_entries_append(list,
+               msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_CHANGE_DISC),
+               MENU_ENUM_LABEL_DISK_OPTIONS_STR,
+               MENU_ENUM_LABEL_DISK_OPTIONS,
+               MENU_SETTING_ACTION_CORE_DISK_OPTIONS, 0, 0, NULL))
+         count++;
+
+   if (!kiosk)
+   {
+      if (menu_entries_append(list,
+               msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_CONTROLS),
+               MENU_ENUM_LABEL_SIMPLE_GAME_CONTROLS_STR,
+               MENU_ENUM_LABEL_SIMPLE_GAME_CONTROLS,
+               MENU_SETTING_ACTION, 0, 0, NULL))
+         count++;
+      if (menu_entries_append(list,
+               msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_SCREEN),
+               MENU_ENUM_LABEL_SIMPLE_GAME_SCREEN_STR,
+               MENU_ENUM_LABEL_SIMPLE_GAME_SCREEN,
+               MENU_SETTING_ACTION, 0, 0, NULL))
+         count++;
+
+      if (menu_entries_append(list,
+               msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_GAME_OPTIONS),
+               MENU_ENUM_LABEL_SIMPLE_GAME_OPTIONS_STR,
+               MENU_ENUM_LABEL_SIMPLE_GAME_OPTIONS,
+               MENU_SETTING_ACTION, 0, 0, NULL))
+         count++;
+   }
+
+   if (menu_entries_append(list,
+            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_CLOSE_GAME),
+            MENU_ENUM_LABEL_CLOSE_CONTENT_STR,
+            MENU_ENUM_LABEL_CLOSE_CONTENT,
+            MENU_SETTING_ACTION_CLOSE, 0, 0, NULL))
+      count++;
+
+   /* The Quick Menu's own list, less what is above already, so that a
+    * row added to it is here too */
+   from = list->size;
+   if (menu_displaylist_parse_load_content_settings(list,
+            settings, false) > 0)
+      for (i = list->size; i > from; i--)
+         for (j = 0; j < ARRAY_SIZE(above); j++)
+            if (string_is_equal(list->list[i - 1].label,
+                     msg_hash_to_str(above[j])))
+            {
+               /* Popped from the end, which frees what it owns */
+               struct item_file item = list->list[i - 1];
+               memmove(&list->list[i - 1], &list->list[i],
+                     (list->size - i) * sizeof(item));
+               list->list[list->size - 1] = item;
+               file_list_pop(list, NULL);
+               break;
+            }
+   count += (unsigned)(list->size - from);
 
    return count;
 }
@@ -11244,9 +11263,7 @@ unsigned menu_displaylist_build_list(
 #endif
          break;
       case DISPLAYLIST_CONTENT_SETTINGS:
-      case DISPLAYLIST_SIMPLE_MORE_LIST:
-         if (     type == DISPLAYLIST_CONTENT_SETTINGS
-               && settings->uints.menu_layout == MENU_LAYOUT_SIMPLE)
+         if (settings->uints.menu_layout == MENU_LAYOUT_SIMPLE)
             count = menu_displaylist_parse_simple_game_menu(list, settings);
          else
             count = menu_displaylist_parse_load_content_settings(list,
@@ -19456,7 +19473,6 @@ static bool menu_displaylist_ctl_internal(
          case DISPLAYLIST_SIMPLE_GAMES_LIST:
          case DISPLAYLIST_SIMPLE_SETTINGS_LIST:
          case DISPLAYLIST_SIMPLE_HELP_LIST:
-         case DISPLAYLIST_SIMPLE_MORE_LIST:
          case DISPLAYLIST_SIMPLE_GAMES_MORE_LIST:
          case DISPLAYLIST_SIMPLE_CONTROLS_LIST:
          case DISPLAYLIST_SIMPLE_SCREEN_LIST:

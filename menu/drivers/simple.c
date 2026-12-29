@@ -306,6 +306,7 @@ typedef struct
    char *str;
    size_t n, cap;
    size_t str_n, str_cap;
+   float clip;              /* nothing of it is above this */
 } simple_rec_t;
 
 typedef struct simple_handle
@@ -381,6 +382,13 @@ typedef struct simple_handle
    char detail_title[NAME_MAX_LENGTH];
    char detail_sub[64];
    char detail_core[32];
+   /* The game that runs: the Game menu's header, and Home's */
+   bool playing;                    /* its Game menu is the page */
+   bool paused;                     /* Home has it in Continue's place */
+   bool run_stale;
+   bool run_behind;                 /* its picture shows by the header */
+   unsigned run_check;              /* frames until that is looked at */
+   char run_title[NAME_MAX_LENGTH];
    font_data_impl_t fonts[SIMPLE_FONT_LAST];
    menu_entry_t entry;
    /* Main thread's own, for taps; entry above is the drawing thread's */
@@ -658,6 +666,23 @@ static float simple_box_bottom(const simple_handle_t *sm, unsigned dims)
    if (sm->gamepad && w * 0.75f + sm->shift * sm->scale < h)
       return w * 0.75f + sm->shift * sm->scale;
    return h;
+}
+
+/* The Game menu's header, in dp from the window's top: low enough for
+ * two lines of a name, or Continue's where there is less room */
+#define SIMPLE_PLAY_H         240.0f
+#define SIMPLE_PLAY_LABEL     148.0f
+#define SIMPLE_PLAY_TITLE     187.0f
+
+static bool simple_play_small(const simple_handle_t *sm)
+{
+   return sm->gamepad || sm->m->cont_bottom - sm->shift < SIMPLE_PLAY_H;
+}
+
+static float simple_play_h(const simple_handle_t *sm)
+{
+   return simple_play_small(sm) ? sm->m->cont_bottom
+      : SIMPLE_PLAY_H + (sm->shift > 20.0f ? sm->shift - 20.0f : 0.0f);
 }
 
 #define SIMPLE_CUTOUT_GAP 12.0f
@@ -1312,7 +1337,6 @@ static bool simple_is_more(const char *label)
 {
    return label && (
          string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_ALL_SETTINGS_STR)
-      || string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_MORE_STR)
       || string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_GAMES_MORE_STR)
       || string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_CONTROLS_MORE_STR)
       || string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SCREEN_MORE_STR)
@@ -2319,6 +2343,113 @@ static void simple_art_find(simple_handle_t *sm)
    free(data);
 }
 
+/* "Maker - System (Core)": the maker is the part to lose */
+static void simple_system_note(simple_handle_t *sm, const char *s)
+{
+   const char *name = strstr(s, " - ");
+   const char *core = strchr(s, '(');
+   simple_upper(sm->core_note, (name && (!core || name < core))
+         ? name + 3 : s, sizeof(sm->core_note));
+}
+
+static bool simple_is_running(void)
+{
+   return (runloop_get_flags() & RUNLOOP_FLAG_CORE_RUNNING)
+      && !retroarch_ctl(RARCH_CTL_IS_DUMMY_CORE, NULL);
+}
+
+/* The name, system and box art of the game that runs, which need not be
+ * in Recent or any list, or be a file at all */
+static void simple_run_find(simple_handle_t *sm)
+{
+   size_t i;
+   unsigned k;
+   core_info_t *info                  = NULL;
+   const char *art                    = "";
+   const char *path                   = path_get(RARCH_PATH_CONTENT);
+   const struct playlist_entry *entry = NULL;
+   gfx_thumbnail_path_data_t *data    = gfx_thumbnail_path_init();
+   playlist_t *lists[3];
+
+   lists[0]          = g_defaults.content_history;
+   lists[1]          = g_defaults.content_favorites;
+   lists[2]          = playlist_get_cached();
+   sm->run_title[0]  = '\0';
+   sm->core_note[0]  = '\0';
+   core_info_get_current_core(&info);
+   if (info && info->display_name)
+      simple_system_note(sm, info->display_name);
+
+   for (k = 0; path && *path && k < 3 && !sm->run_title[0]; k++)
+      for (i = 0; lists[k] && i < playlist_size(lists[k]); i++)
+      {
+         playlist_get_index(lists[k], i, &entry);
+         if (!entry || !string_is_equal(entry->path, path))
+            continue;
+         if (entry->label && *entry->label)
+            strlcpy(sm->run_title, entry->label, sizeof(sm->run_title));
+         else
+            break;
+         if (data)
+         {
+            gfx_thumbnail_set_system(data, "history", lists[k]);
+            if (     gfx_thumbnail_set_content_playlist(data, lists[k], i)
+                  && gfx_thumbnail_update_path(data, GFX_THUMBNAIL_RIGHT)
+                  && path_is_valid(data->right_path))
+               art = data->right_path;
+         }
+         break;
+      }
+   if (!sm->run_title[0] && path && *path)
+   {
+      strlcpy(sm->run_title, path_basename(path), sizeof(sm->run_title));
+      path_remove_extension(sm->run_title);
+      if (data && info && info->databases_list
+            && info->databases_list->size)
+      {
+         gfx_thumbnail_set_system(data,
+               info->databases_list->elems[0].data, NULL);
+         if (     gfx_thumbnail_set_content(data, sm->run_title)
+               && gfx_thumbnail_update_path(data, GFX_THUMBNAIL_RIGHT)
+               && path_is_valid(data->right_path))
+            art = data->right_path;
+      }
+   }
+   /* A core that needs no file goes by its own name */
+   if (!sm->run_title[0])
+      strlcpy(sm->run_title, (info && info->core_name) ? info->core_name
+            : runloop_state_get_ptr()->system.info.library_name
+            ? runloop_state_get_ptr()->system.info.library_name : "",
+            sizeof(sm->run_title));
+   if (!string_is_equal(art, sm->art_path))
+   {
+      strlcpy(sm->art_path, art, sizeof(sm->art_path));
+      gfx_thumbnail_reset(&sm->art);
+   }
+   free(data);
+}
+
+/* Whether the game's picture is behind most of the Game menu's header */
+static bool simple_run_behind(const simple_handle_t *sm)
+{
+   struct video_viewport vp;
+   float full_w, full_h, head, top, end;
+
+   memset(&vp, 0, sizeof(vp));
+   if (!video_driver_get_viewport_info(&vp))
+      return false;
+   full_w = (float)VIDEO_SCALE_W(vp.full_dims);
+   full_h = (float)VIDEO_SCALE_H(vp.full_dims);
+   if (full_w < 1.0f || full_h < 1.0f)
+      return false;
+   /* From under a cutout to the name, in the window's own pixels */
+   head   = simple_play_h(sm) * sm->scale / (float)VIDEO_SCALE_H(sm->dims);
+   top    = (float)VIDEO_POS_Y(vp.pos) / full_h;
+   end    = top + (float)VIDEO_SCALE_H(vp.dims) / full_h;
+   return     top < head * 0.4f && end > head * 0.75f
+           && (float)VIDEO_SCALE_W(vp.dims) >= full_w * 0.5f;
+}
+
 static void simple_home_counts(simple_handle_t *sm)
 {
    settings_t *settings     = config_get_ptr();
@@ -2334,6 +2465,11 @@ static void simple_home_counts(simple_handle_t *sm)
    sm->n_cores   = core_info_get_list(&cores) && cores
       ? (unsigned)cores->count : 0;
 
+   if (sm->paused)
+   {
+      simple_run_find(sm);
+      return;
+   }
    simple_art_find(sm);
    sm->core_note[0] = '\0';
    if (     g_defaults.content_history
@@ -2342,14 +2478,7 @@ static void simple_home_counts(simple_handle_t *sm)
       playlist_get_index(g_defaults.content_history, 0, &entry);
       if (     entry && entry->core_name && *entry->core_name
             && !string_is_equal(entry->core_name, "DETECT"))
-      {
-         /* "Maker - System (Core)": the maker is the part to lose */
-         const char *name = strstr(entry->core_name, " - ");
-         const char *core = strchr(entry->core_name, '(');
-         name = (name && (!core || name < core))
-            ? name + 3 : entry->core_name;
-         simple_upper(sm->core_note, name, sizeof(sm->core_note));
-      }
+         simple_system_note(sm, entry->core_name);
    }
 }
 
@@ -3042,7 +3171,10 @@ static void simple_toggle(void *data, bool menu_on)
    simple_handle_t *sm = (simple_handle_t*)data;
    /* The menu opens without a move */
    if (sm)
-      sm->rec_have = false;
+   {
+      sm->rec_have  = false;
+      sm->run_stale = true;         /* it may be another game */
+   }
 #ifdef HAVE_CONFIGFILE
    if (!menu_on && config_home_active())
    {
@@ -3263,6 +3395,11 @@ static void simple_desc_layout(simple_handle_t *sm, unsigned dims)
       if (sm->desc_h < 0.0f)
          sm->desc_h = 0.0f;
    }
+   else if (sm->playing)
+   {
+      sm->desc_lines = 0;
+      sm->desc_h     = (simple_play_h(sm) - sm->m->list_top) * sm->scale;
+   }
 }
 
 /* RetroArch's prompts ask for a second press; the card asks a question */
@@ -3382,6 +3519,8 @@ static void simple_set_page(simple_handle_t *sm, bool simple_layout)
          MENU_ENUM_LABEL_PLAYLISTS_TAB_STR);
    sm->detail    = simple_layout && string_is_equal(label,
          MENU_ENUM_LABEL_DEFERRED_RPL_ENTRY_ACTIONS_STR);
+   sm->playing   = simple_layout && string_is_equal(label,
+         MENU_ENUM_LABEL_CONTENT_SETTINGS_STR);
    if (!simple_layout || sm->is_home)
       return;
    for (i = 0; i < ARRAY_SIZE(lists); i++)
@@ -3541,6 +3680,20 @@ static void simple_find_heads(simple_handle_t *sm, const file_list_t *list)
    sm->heads    = 0;
    sm->head_h   = sm->m->list_row * 0.72f * sm->scale;
    sm->head_gap = SIMPLE_HEAD_GAP * sm->scale * (sm->gamepad ? 0.5f : 1.0f);
+   if (sm->playing && list)
+   {
+      /* What is under Close Game is the rest of the Quick Menu */
+      for (i = 0; i + 1 < list->size; i++)
+         if (string_is_equal(list->list[i].label,
+                  MENU_ENUM_LABEL_CLOSE_CONTENT_STR))
+         {
+            sm->heads        = 1;
+            sm->head_row[0]  = i + 1;
+            sm->head_name[0] = MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_MORE_OPTIONS;
+            break;
+         }
+      return;
+   }
    if (!sm->headed || !list)
       return;
    for (i = 0; i < list->size && sm->heads < SIMPLE_HEADS; i++)
@@ -3689,6 +3842,8 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
    bool was_games;
    bool was_systems;
    bool was_detail;
+   bool was_playing;
+   bool paused;
    size_t depth;
 
    if (!sm)
@@ -3733,6 +3888,7 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
    was_games    = sm->games;
    was_systems  = sm->systems;
    was_detail   = sm->detail;
+   was_playing  = sm->playing;
    simple_set_page(sm, settings->uints.menu_layout == MENU_LAYOUT_SIMPLE);
    /* Systems' cards; the first takes focus when the page is opened, not
     * when it is come back to */
@@ -3795,18 +3951,40 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
          gfx_thumbnail_request_file(sm->detail_art_path, &sm->detail_art,
                settings->uints.gfx_thumbnail_upscale_threshold);
    }
+   sm->playing = sm->playing && size && string_is_equal(
+         list->list[0].label, MENU_ENUM_LABEL_RESUME_CONTENT_STR);
+   if (sm->playing)
+   {
+      if (!was_playing || sm->run_stale)
+         simple_run_find(sm);
+      if (!was_playing || sm->run_stale || !sm->run_check)
+      {
+         sm->run_behind = simple_run_behind(sm);
+         sm->run_check  = 30;
+      }
+      sm->run_check--;
+      sm->run_stale = false;
+   }
    simple_cycle(sm, !was_settings);
    simple_check_open(sm, menu_list, list);
    simple_desc_layout(sm, dims);
-   if (sm->is_home && !was_home)
+   /* A game that runs is in Continue's place, and opens its Game menu */
+   paused = sm->is_home && size > 0 && simple_is_running()
+      && string_is_equal(list->list[0].label,
+            MENU_ENUM_LABEL_SIMPLE_GAME_MENU_STR);
+   if (sm->is_home && (!was_home || paused != sm->paused
+            || (paused && sm->run_stale)))
    {
+      sm->paused    = paused;
+      sm->run_stale = false;
       simple_home_counts(sm);
-      menu_displaylist_simple_close_all();
+      if (!was_home)
+         menu_displaylist_simple_close_all();
    }
 
    sm->has_continue = sm->is_home && size > 0
-      && string_is_equal(list->list[0].label,
-            MENU_ENUM_LABEL_SIMPLE_CONTINUE_STR);
+      && (paused || string_is_equal(list->list[0].label,
+            MENU_ENUM_LABEL_SIMPLE_CONTINUE_STR));
    if (sm->has_continue && *sm->art_path)
    {
       gfx_thumbnail_reset_if_orphaned(&sm->art);
@@ -3995,7 +4173,13 @@ static size_t simple_crumb_parts(simple_handle_t *sm, bool *gap)
          strlcpy(title, "Home", sizeof(title));
       else if (i == stack->size - 1 && sm->opts)
          strlcpy(title, sm->opt_title, sizeof(title));
-      /* The Game menu by its game's name, also under a page or prompt */
+      /* The Game menu has its game's name below, large. The Quick Menu
+       * goes by it, also under a page or prompt. */
+      else if (   string_is_equal(item->label,
+                     MENU_ENUM_LABEL_CONTENT_SETTINGS_STR)
+               && simple_layout)
+         strlcpy(title, msg_hash_to_str(
+                  MENU_ENUM_LABEL_VALUE_SIMPLE_GAME_MENU), sizeof(title));
       else if (   string_is_equal(item->label,
                      MENU_ENUM_LABEL_CONTENT_SETTINGS_STR)
                && !path_is_empty(RARCH_PATH_CONTENT))
@@ -4164,7 +4348,8 @@ static void simple_draw_header(simple_handle_t *sm, unsigned dims)
    float w        = sm->box_w;
    float x        = SIMPLE_GUTTER * s;
    float y        = sm->m->header_y * s;
-   bool art       = (sm->is_home && sm->has_continue) || sm->detail;
+   bool art       = (sm->is_home && sm->has_continue) || sm->detail
+      || sm->playing;
    uint32_t color = art ? SIMPLE_COL_FG : SIMPLE_COL_MUTED;
 
    if (sm->is_home)
@@ -4179,7 +4364,7 @@ static void simple_draw_header(simple_handle_t *sm, unsigned dims)
       simple_note(sm, crumb, x, y, dims, color, TEXT_ALIGN_LEFT);
    strlcpy(sm->crumb_now, crumb, sizeof(sm->crumb_now));
    /* A game's page has its name below, large */
-   if (sm->detail)
+   if (sm->detail || sm->playing)
       return;
    if (sm->games || sm->game_list || sm->systems)
    {
@@ -4263,8 +4448,6 @@ static void simple_home_note(const simple_handle_t *sm, const char *label,
       strlcpy(s, "CONTROLS \xC2\xB7 SCREEN", len);
    else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_HELP_STR))
       strlcpy(s, "ABOUT \xC2\xB7 QUIT", len);
-   else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_GAME_MENU_STR))
-      strlcpy(s, "PAUSED", len);
 }
 
 /* A Settings category's note: the name its turn has come to, and how
@@ -4275,6 +4458,15 @@ static void simple_settings_note(const simple_handle_t *sm,
    size_t i;
    s[0]   = '\0';
    *alpha = 1.0f;
+   /* The Game menu's, as Home's */
+   if (sm->playing)
+   {
+      if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_GAME_CONTROLS_STR))
+         strlcpy(s, "TOUCH LAYOUT", len);
+      else if (string_is_equal(label,
+               MENU_ENUM_LABEL_SIMPLE_GAME_SCREEN_STR))
+         strlcpy(s, "SCREEN SHAPE", len);
+   }
    if (!sm->settings_page)
       return;
    for (i = 0; i < SIMPLE_CYCLE_ROWS; i++)
@@ -4293,7 +4485,8 @@ static void simple_draw_continue(simple_handle_t *sm, unsigned dims,
    char fitted[NAME_MAX_LENGTH];
    char note[sizeof(sm->core_note)];
    char *tags;
-   const char *split = strstr(word, ": ");
+   const char *split = sm->paused ? NULL : strstr(word, ": ");
+   const char *label = sm->paused ? "PAUSED" : "CONTINUE";
    font_data_t *font = sm->fonts[SIMPLE_FONT_TITLE].font;
    float s           = sm->scale;
    float w           = sm->box_w;
@@ -4302,13 +4495,14 @@ static void simple_draw_continue(simple_handle_t *sm, unsigned dims,
    uint32_t label_c  = (!sm->gamepad || selected)
       ? sm->accent : SIMPLE_COL_MUTED;
 
-   strlcpy(title, split ? split + 2 : word, sizeof(title));
-   simple_note(sm, "CONTINUE", x, sm->m->cont_label_y * s, dims,
+   strlcpy(title, sm->paused ? sm->run_title : split ? split + 2 : word,
+         sizeof(title));
+   simple_note(sm, label, x, sm->m->cont_label_y * s, dims,
          label_c, TEXT_ALIGN_LEFT);
    if (sm->core_note[0])
    {
       simple_fit_note(sm, sm->core_note,
-            room - simple_note_width(sm, "CONTINUE") - 16.0f * s,
+            room - simple_note_width(sm, label) - 16.0f * s,
             note, sizeof(note));
       simple_note(sm, note, w - x, sm->m->cont_label_y * s,
             dims, simple_art_on(sm) ? SIMPLE_COL_FG : SIMPLE_COL_MUTED,
@@ -4455,6 +4649,114 @@ static void simple_draw_detail_band(simple_handle_t *sm,
    }
    simple_note(sm, sm->detail_sub, x, sub_y, dims, sm->accent,
          TEXT_ALIGN_LEFT);
+}
+
+/* Which of the bands' colours a game with no art has: the same as its
+ * Continue row's, "Continue: Name" */
+static size_t simple_band_pick(const char *before, const char *name)
+{
+   unsigned hash = 0;
+   while (before && *before)
+      hash = hash * 31 + (unsigned char)*before++;
+   while (name && *name)
+      hash = hash * 31 + (unsigned char)*name++;
+   return hash % (sizeof(simple_band) / sizeof(simple_band[0]));
+}
+
+/* The Game menu's header: the paused game's own picture, under the page's
+ * grey: enough for 4.5:1 over a white picture, or a black one in Light
+ * Mode, behind the top line and from the label down. Where no picture is
+ * behind it, a game's colours. */
+static void simple_draw_playing(simple_handle_t *sm,
+      gfx_display_t *p_disp, void *userdata, unsigned dims)
+{
+   char title[NAME_MAX_LENGTH];
+   char fitted[NAME_MAX_LENGTH];
+   char note[sizeof(sm->core_note)];
+   char text[NAME_MAX_LENGTH * 2];
+   char *tags, *nl;
+   float s        = sm->scale;
+   float x        = SIMPLE_GUTTER * s;
+   float room     = sm->box_w - 2.0f * x;
+   float h        = simple_play_h(sm) * s;
+   bool small     = simple_play_small(sm);
+   float low      = small ? 0.0f : h - SIMPLE_PLAY_H * s;
+   float label_y  = small ? sm->m->cont_label_y * s
+      : SIMPLE_PLAY_LABEL * s + low;
+   float title_y  = small ? sm->m->cont_title_y * s
+      : SIMPLE_PLAY_TITLE * s + low;
+   float line     = s < 1.0f ? 1.0f : s;
+   float top      = (float)(int)((sm->m->header_y + 9.0f) * s);
+   float dark     = 0.0f;
+   uint32_t clear = SIMPLE_COL_BG & 0xFFFFFF00;
+   uint32_t most  = clear | (simple_pal == &simple_light ? 0xFF : 0xE6);
+
+   strlcpy(title, sm->run_title, sizeof(title));
+   if ((tags = strstr(title, " (")) && tags != title)
+      *tags = '\0';
+   text[0] = '\0';
+   nl      = NULL;
+   if (!small && simple_wrap(sm, SIMPLE_FONT_TITLE, title, room, text,
+            sizeof(text)) > 1 && (nl = strchr(text, '\n')))
+      label_y -= sm->m->font[SIMPLE_FONT_TITLE] * 1.05f * s;
+
+   if (!sm->run_behind)
+   {
+      char before[32];
+      size_t pick;
+      snprintf(before, sizeof(before), "%s: ",
+            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_CONTINUE));
+      pick = simple_band_pick(before, sm->run_title);
+      simple_band_back(sm, p_disp, userdata, dims, h + 2.0f,
+            simple_band[pick][0], simple_band[pick][1]);
+   }
+   /* The page coming in: its ground goes as it does */
+   else if (sm->slide_on)
+   {
+      float t = 1.0f - sm->slide_t;
+      simple_quad(sm, p_disp, userdata, dims, 0.0f, 0.0f, sm->box_w, h,
+            simple_fade(SIMPLE_COL_BG, t * t));
+   }
+   dark = (float)(int)(label_y - (small ? 8.0f : 12.0f) * s);
+   simple_quad(sm, p_disp, userdata, dims, 0.0f, 0.0f, sm->box_w, top,
+         clear | 0xB3);
+   simple_grad_quad(sm, p_disp, userdata, dims, top, 40.0f * s,
+         clear | 0xB3, clear | 0xB3, clear, clear);
+   simple_grad_quad(sm, p_disp, userdata, dims, top, dark - top,
+         clear, clear, most, most);
+   simple_grad_quad(sm, p_disp, userdata, dims, dark, h - dark,
+         most, most, SIMPLE_COL_BG, SIMPLE_COL_BG);
+
+   simple_note(sm, "NOW PLAYING", x, label_y, dims, sm->accent,
+         TEXT_ALIGN_LEFT);
+   if (sm->core_note[0])
+   {
+      simple_fit_note(sm, sm->core_note,
+            room - simple_note_width(sm, "NOW PLAYING") - 16.0f * s,
+            note, sizeof(note));
+      simple_note(sm, note, sm->box_w - x, label_y, dims, SIMPLE_COL_FG,
+            TEXT_ALIGN_RIGHT);
+   }
+   if (nl)
+   {
+      char *q;
+      *nl = '\0';
+      simple_text(sm, SIMPLE_FONT_TITLE, text, x,
+            title_y - sm->m->font[SIMPLE_FONT_TITLE] * 1.05f * s, dims,
+            SIMPLE_COL_FG, TEXT_ALIGN_LEFT);
+      for (q = nl + 1; *q; q++)
+         if (*q == '\n')
+            *q = ' ';
+      simple_fit(sm, SIMPLE_FONT_TITLE, nl + 1, room, fitted,
+            sizeof(fitted));
+   }
+   else
+      simple_fit(sm, SIMPLE_FONT_TITLE, title, room, fitted,
+            sizeof(fitted));
+   simple_text(sm, SIMPLE_FONT_TITLE, fitted, x, title_y, dims,
+         SIMPLE_COL_FG, TEXT_ALIGN_LEFT);
+   simple_quad(sm, p_disp, userdata, dims, x, h, room, line,
+         SIMPLE_COL_LINE);
 }
 
 /* A Games row's note on the right */
@@ -5228,6 +5530,14 @@ static void simple_draw_card(simple_handle_t *sm, gfx_display_t *p_disp,
    }
 }
 
+static void simple_clip_end(gfx_display_t *p_disp, void *userdata,
+      unsigned dims)
+{
+   gfx_display_flush_batch(p_disp);
+   if (p_disp->dispctx && p_disp->dispctx->scissor_end)
+      p_disp->dispctx->scissor_end(userdata, dims);
+}
+
 static void simple_frame(void *data, video_frame_info_t *video_info)
 {
    int i;
@@ -5243,6 +5553,7 @@ static void simple_frame(void *data, video_frame_info_t *video_info)
    float h                        = (float)VIDEO_SCALE_H(dims);
    float box_b;
    float slide_in                 = 0.0f;
+   float ground;
    unsigned rec_cur;
 
    if (!sm || !sm->fonts[SIMPLE_FONT_WORD].font)
@@ -5260,7 +5571,11 @@ static void simple_frame(void *data, video_frame_info_t *video_info)
       sm->fonts[i].raster_block.carr.coords.vertices = 0;
    }
 
-   simple_quad(sm, p_disp, userdata, dims, 0.0f, 0.0f, w, box_b, SIMPLE_COL_BG);
+   /* The Game menu's header has the game behind it */
+   ground = sm->playing
+      ? (float)(int)(simple_play_h(sm) * sm->scale) : 0.0f;
+   simple_quad(sm, p_disp, userdata, dims, 0.0f, ground, w, box_b - ground,
+         SIMPLE_COL_BG);
    if (box_b < h)
       simple_quad(sm, p_disp, userdata, dims, 0.0f, box_b, w, h - box_b,
             SIMPLE_COL_BELOW);
@@ -5302,35 +5617,44 @@ static void simple_frame(void *data, video_frame_info_t *video_info)
    rec_cur = 1 - (sm->slide_on ? sm->rec_out : sm->rec_last);
    sm->recs[rec_cur].n     = 0;
    sm->recs[rec_cur].str_n = 0;
+   sm->recs[rec_cur].clip  = ground;
    if (sm->slide_on)
    {
       float t     = sm->slide_t;
       float e     = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
       float d     = (float)sm->slide_dir;
+      float clip  = sm->recs[sm->rec_out].clip;
       slide_in    = d * w * (1.0f - e);
+      if (clip > 0.0f)
+         gfx_display_scissor_begin(p_disp, userdata, dims, 0, (int)clip,
+               VIDEO_SCALE_PACK(VIDEO_SCALE_W(dims), (int)(h - clip)));
       simple_replay(sm, p_disp, userdata, dims, &sm->recs[sm->rec_out],
             -d * w * SIMPLE_SLIDE_BEHIND * e, 1.0f - e);
       for (i = 0; i < SIMPLE_FONT_LAST; i++)
          font_flush(dims, &sm->fonts[i]);
+      if (clip > 0.0f)
+         simple_clip_end(p_disp, userdata, dims);
       /* The page coming in has its own ground */
       if (slide_in > 0.0f)
-         simple_quad(sm, p_disp, userdata, dims, slide_in, 0.0f,
-               w - slide_in, box_b, SIMPLE_COL_BG);
+         simple_quad(sm, p_disp, userdata, dims, slide_in, ground,
+               w - slide_in, box_b - ground, SIMPLE_COL_BG);
       else
-         simple_quad(sm, p_disp, userdata, dims, 0.0f, 0.0f,
-               w + slide_in, box_b, SIMPLE_COL_BG);
+         simple_quad(sm, p_disp, userdata, dims, 0.0f, ground,
+               w + slide_in, box_b - ground, SIMPLE_COL_BG);
       sm->left += slide_in;
    }
    sm->rec = &sm->recs[rec_cur];
 
    if (sm->has_continue && list && list->size)
    {
-      const char *name = list->list[0].path;
-      unsigned hash    = 0;
+      char before[32];
       size_t pick;
-      while (name && *name)
-         hash = hash * 31 + (unsigned char)*name++;
-      pick = hash % (sizeof(simple_band) / sizeof(simple_band[0]));
+      before[0] = '\0';
+      if (sm->paused)
+         snprintf(before, sizeof(before), "%s: ",
+               msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_CONTINUE));
+      pick = simple_band_pick(before, sm->paused ? sm->run_title
+            : list->list[0].path);
       /* Art to one side has the page's grey beside it */
       if (!simple_art_on(sm) || simple_art_left(sm) < 1.0f)
          simple_band_back(sm, p_disp, userdata, dims,
@@ -5341,11 +5665,17 @@ static void simple_frame(void *data, video_frame_info_t *video_info)
       simple_band_fade(sm, p_disp, userdata, dims, sm->m->band_h * sm->scale);
    }
 
+   /* No header hides rows scrolled up there: they end at its edge */
+   if (ground > 0.0f)
+      gfx_display_scissor_begin(p_disp, userdata, dims, 0, (int)ground,
+            VIDEO_SCALE_PACK(VIDEO_SCALE_W(dims), (int)(h - ground)));
    if (list && list->size)
       simple_draw_rows(sm, p_disp, userdata, dims, list,
             menu_st->selection_ptr);
    for (i = 0; i < SIMPLE_FONT_LAST; i++)
       font_flush(dims, &sm->fonts[i]);
+   if (ground > 0.0f)
+      simple_clip_end(p_disp, userdata, dims);
    sm->rec      = NULL;
    sm->rec_last = rec_cur;
    sm->rec_have = true;
@@ -5377,15 +5707,18 @@ static void simple_frame(void *data, video_frame_info_t *video_info)
       float rows_b = simple_rows_bottom(sm, dims);
       if (sm->detail)
          simple_draw_detail_band(sm, p_disp, userdata, dims);
+      else if (sm->playing)
+         simple_draw_playing(sm, p_disp, userdata, dims);
       else
          simple_quad(sm, p_disp, userdata, dims, 0.0f, 0.0f, w, view_t,
                SIMPLE_COL_BG);
       /* Games' and Systems' titles stand on their own, with no lines */
-      if (!sm->games && !sm->systems && !sm->detail)
+      if (!sm->games && !sm->systems && !sm->detail && !sm->playing)
          simple_quad(sm, p_disp, userdata, dims, x,
                sm->m->list_top * sm->scale, w - 2.0f * x, line,
                SIMPLE_COL_LINE);
-      if (sm->desc_h > 0.0f && !sm->games && !sm->systems && !sm->detail)
+      if (     sm->desc_h > 0.0f && !sm->games && !sm->systems
+            && !sm->detail && !sm->playing)
          simple_quad(sm, p_disp, userdata, dims, x, view_t, w - 2.0f * x, line,
                SIMPLE_COL_LINE);
       if (rows_b < box_b)
@@ -5490,7 +5823,16 @@ static int simple_pointer_up(void *data,
       return simple_entry_action(sm, entry, menu_st->selection_ptr,
             MENU_ACTION_CANCEL);
    if (!sm->is_home && fy < simple_view_top(sm))
-      return 0;
+   {
+      /* The game's name, over its picture, is Resume's too */
+      if (!sm->playing || !size)
+         return 0;
+      menu_st->selection_ptr = 0;
+      MENU_ENTRY_INITIALIZE(sm->hit_entry);
+      menu_entry_get(&sm->hit_entry, 0, 0, NULL, true);
+      return simple_entry_action(sm, &sm->hit_entry, 0,
+            MENU_ACTION_SELECT);
+   }
 
    /* The open number's slider row: - and + step, the track sets */
    if (     simple_slider_rect(sm, sm->dims, &st, &x0, &x1)

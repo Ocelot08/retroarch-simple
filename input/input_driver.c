@@ -20573,7 +20573,7 @@ static void input_driver_back_opens_menu(
    static bool ours          = false;
    const input_overlay_t *ol = input_st->overlay_ptr;
    bool active               = !menu_is_alive
-      && settings->uints.menu_layout == MENU_LAYOUT_SIMPLE
+      && menu_driver_layout_simple()
       && !(ol && (ol->flags & INPUT_OVERLAY_ENABLE));
    bool back                 = input_driver_device_state(0,
          RARCH_DEVICE_POINTER_SCREEN, 0,

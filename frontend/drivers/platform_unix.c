@@ -4780,7 +4780,7 @@ unsigned android_app_get_cutout_top(void)
 void android_app_update_viewport_inset(void)
 {
    video_driver_set_viewport_inset(
-         config_get_ptr()->uints.menu_layout == MENU_LAYOUT_SIMPLE
+         menu_driver_layout_simple()
          ? android_app_get_cutout_top() : 0);
 }
 

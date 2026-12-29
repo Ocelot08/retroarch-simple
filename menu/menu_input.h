@@ -306,6 +306,9 @@ const char *menu_input_dialog_get_kb_label(void);
  * the menu's state. */
 bool menu_driver_alive(void);
 bool menu_driver_layout_simple(void);
+#ifdef ANDROID
+void menu_driver_simple_notch_update(void);
+#endif
 
 bool menu_input_dialog_start_search(void);
 

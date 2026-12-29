@@ -105,6 +105,15 @@ enum menu_layout_type
    MENU_LAYOUT_LAST
 };
 
+/* What "fullscreen over notch" was before the Simple layout turned it on */
+enum menu_simple_notch
+{
+   MENU_SIMPLE_NOTCH_UNSET = 0,
+   MENU_SIMPLE_NOTCH_WAS_OFF,
+   MENU_SIMPLE_NOTCH_WAS_ON,
+   MENU_SIMPLE_NOTCH_LAST
+};
+
 /* The simple driver's highlight colors */
 enum menu_simple_color
 {

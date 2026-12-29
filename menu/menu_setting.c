@@ -11938,10 +11938,7 @@ static void general_write_handler(rarch_setting_t *setting)
 #endif
 #ifdef ANDROID
       case MENU_ENUM_LABEL_MENU_LAYOUT:
-         /* Simple draws behind the camera unless told not to */
-         if (settings->uints.menu_layout == MENU_LAYOUT_SIMPLE)
-            configuration_set_bool(settings,
-                  settings->bools.video_notch_write_over_enable, true);
+         menu_driver_simple_notch_update();
          /* fall-through */
       case MENU_ENUM_LABEL_VIDEO_NOTCH_WRITE_OVER:
       case MENU_ENUM_LABEL_INPUT_AUTO_MOUSE_GRAB:

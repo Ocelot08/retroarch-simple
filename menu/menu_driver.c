@@ -5176,10 +5176,51 @@ bool menu_driver_alive(void)
    return (menu_driver_state.flags & MENU_ST_FLAG_ALIVE) != 0;
 }
 
+/* Whether the Simple layout is in use: it is an option of the simple
+ * driver, so the setting means nothing with another one. */
 bool menu_driver_layout_simple(void)
 {
-   return config_get_ptr()->uints.menu_layout == MENU_LAYOUT_SIMPLE;
+   return config_get_ptr()->uints.menu_layout == MENU_LAYOUT_SIMPLE
+      && string_is_equal(menu_driver_ident(), "simple");
 }
+
+#ifdef ANDROID
+/* Defined in frontend/drivers/platform_unix.c */
+void android_app_set_window_settings(bool notch_write_over,
+      bool auto_mouse_grab);
+
+/* The Simple layout draws behind the camera unless told not to. What
+ * the setting was before is kept, for when the layout or the driver is
+ * changed again, maybe after a restart. */
+void menu_driver_simple_notch_update(void)
+{
+   settings_t *settings = config_get_ptr();
+   unsigned was         = settings->uints.menu_simple_notch;
+   bool simple          = menu_driver_layout_simple();
+
+   if (simple == (was != MENU_SIMPLE_NOTCH_UNSET))
+      return;
+   if (simple)
+   {
+      configuration_set_uint(settings, settings->uints.menu_simple_notch,
+            settings->bools.video_notch_write_over_enable
+            ? MENU_SIMPLE_NOTCH_WAS_ON : MENU_SIMPLE_NOTCH_WAS_OFF);
+      configuration_set_bool(settings,
+            settings->bools.video_notch_write_over_enable, true);
+   }
+   else
+   {
+      configuration_set_bool(settings,
+            settings->bools.video_notch_write_over_enable,
+            was == MENU_SIMPLE_NOTCH_WAS_ON);
+      configuration_set_uint(settings, settings->uints.menu_simple_notch,
+            MENU_SIMPLE_NOTCH_UNSET);
+   }
+   android_app_set_window_settings(
+         settings->bools.video_notch_write_over_enable,
+         settings->bools.input_auto_mouse_grab);
+}
+#endif
 
 /* The label of the text entry that is open. */
 const char *menu_input_dialog_get_kb_label(void)
@@ -5370,6 +5411,9 @@ static bool menu_driver_init_internal(
    /* TODO/FIXME - can we get rid of this? Is this needed? */
    configuration_set_string(settings,
          settings->arrays.menu_driver, menu_st->driver_ctx->ident);
+#ifdef ANDROID
+   menu_driver_simple_notch_update();
+#endif
 
    if (menu_st->driver_ctx->lists_init)
    {
@@ -7774,7 +7818,7 @@ void retroarch_menu_running(void)
 
       /* Simple layout opens on the Game menu while a game runs, whatever
        * page the menu was closed on */
-      if (     settings->uints.menu_layout == MENU_LAYOUT_SIMPLE
+      if (     menu_driver_layout_simple()
             && (runloop_get_flags() & RUNLOOP_FLAG_CORE_RUNNING)
             && !retroarch_ctl(RARCH_CTL_IS_DUMMY_CORE, NULL)
             && menu_st->entries.list)

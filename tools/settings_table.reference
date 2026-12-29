@@ -574,7 +574,8 @@ uint	quit_on_close_content	1	QUIT_ON_CLOSE_CONTENT_DISABLED
 uint	menu_screensaver_timeout	1	0
 uint	menu_remember_selection	1	MENU_REMEMBER_SELECTION_ALWAYS
 uint	menu_startup_page	1	MENU_STARTUP_PAGE_MAIN_MENU
-uint	menu_layout	1	MENU_LAYOUT_CLASSIC
+uint	menu_layout	1	MENU_LAYOUT_SIMPLE
+uint	menu_simple_notch	1	MENU_SIMPLE_NOTCH_UNSET
 uint	menu_simple_color	1	MENU_SIMPLE_COLOR_VIOLET
 uint	orientation_lock	1	ORIENTATION_LOCK_AUTO
 uint	netplay_share_digital	1	RARCH_NETPLAY_SHARE_DIGITAL_NO_SHARING
@@ -1310,7 +1311,8 @@ uint	quit_on_close_content	1	QUIT_ON_CLOSE_CONTENT_DISABLED
 uint	menu_screensaver_timeout	1	0
 uint	menu_remember_selection	1	MENU_REMEMBER_SELECTION_ALWAYS
 uint	menu_startup_page	1	MENU_STARTUP_PAGE_MAIN_MENU
-uint	menu_layout	1	MENU_LAYOUT_CLASSIC
+uint	menu_layout	1	MENU_LAYOUT_SIMPLE
+uint	menu_simple_notch	1	MENU_SIMPLE_NOTCH_UNSET
 uint	menu_simple_color	1	MENU_SIMPLE_COLOR_VIOLET
 uint	orientation_lock	1	ORIENTATION_LOCK_AUTO
 uint	netplay_share_digital	1	RARCH_NETPLAY_SHARE_DIGITAL_NO_SHARING
@@ -2065,7 +2067,8 @@ uint	quit_on_close_content	1	QUIT_ON_CLOSE_CONTENT_DISABLED
 uint	menu_screensaver_timeout	1	0
 uint	menu_remember_selection	1	MENU_REMEMBER_SELECTION_ALWAYS
 uint	menu_startup_page	1	MENU_STARTUP_PAGE_MAIN_MENU
-uint	menu_layout	1	MENU_LAYOUT_CLASSIC
+uint	menu_layout	1	MENU_LAYOUT_SIMPLE
+uint	menu_simple_notch	1	MENU_SIMPLE_NOTCH_UNSET
 uint	menu_simple_color	1	MENU_SIMPLE_COLOR_VIOLET
 uint	orientation_lock	1	ORIENTATION_LOCK_AUTO
 uint	netplay_share_digital	1	RARCH_NETPLAY_SHARE_DIGITAL_NO_SHARING

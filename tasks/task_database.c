@@ -631,6 +631,9 @@ typedef struct manual_scan_handle
    char *playlist_directory;
 #ifdef HAVE_LIBRETRODB
    char *content_database_path;
+   /* File types to look at with a core for them or not ("a|b"); NULL
+    * for those the installed cores open */
+   char *any_exts;
    database_info_handle_t *handle;
 #ifdef SCAN_HAVE_READERS
    scan_readers_t *readers;
@@ -5105,6 +5108,8 @@ static void free_manual_content_scan_handle(manual_scan_handle_t *manual_scan)
       if (manual_scan->content_database_path)
          free(manual_scan->content_database_path);
       manual_scan->content_database_path = NULL;
+      free(manual_scan->any_exts);
+      manual_scan->any_exts              = NULL;
       if (manual_scan->state.buf)
          free(manual_scan->state.buf);
       if (manual_scan->handle)
@@ -5412,7 +5417,8 @@ static bool manual_scan_begin_setup(retro_task_t *task,
          if ((manual_scan->content_list = string_list_new()))
             manual_scan->content_iter = dir_list_iter_new(
                   manual_scan->task_config->content_dir,
-                  core_info_list ? core_info_list->all_ext : file_exts,
+                  manual_scan->any_exts ? manual_scan->any_exts
+                  : core_info_list ? core_info_list->all_ext : file_exts,
                   false,
                   manual_scan->flags & DB_HANDLE_FLAG_SHOW_HIDDEN_FILES,
                   manual_scan->task_config->search_archives,
@@ -6781,10 +6787,11 @@ static bool task_manual_content_scan_finder(retro_task_t *task, void *user_data)
 
 /* @cli_name: what the --scan lines call the scan, NULL for its
  * content folder.  @group: the playlists a group scan fills, NULL for
- * any other scan. */
+ * any other scan.  @any_exts: file types to add without a core too,
+ * NULL to go by the installed cores and the settings. */
 static bool task_manual_content_scan_push(
       bool do_menu_refresh, const char *cli_name,
-      const struct string_list *group,
+      const struct string_list *group, const char *any_exts,
       retro_task_callback_t user_cb, void *user_data)
 {
    size_t _len;
@@ -6832,6 +6839,13 @@ static bool task_manual_content_scan_push(
 
    if (settings->bools.scan_without_core_match)
       manual_scan->flags |= DB_HANDLE_FLAG_SCAN_WITHOUT_CORE_MATCH;
+
+   if (any_exts)
+   {
+      if (!(manual_scan->any_exts = strdup(any_exts)))
+         goto error;
+      manual_scan->flags |= DB_HANDLE_FLAG_SCAN_WITHOUT_CORE_MATCH;
+   }
 
    if (settings->bools.show_hidden_files)
       manual_scan->flags |= DB_HANDLE_FLAG_SHOW_HIDDEN_FILES;
@@ -6969,17 +6983,28 @@ bool task_push_manual_content_scan(
       bool do_menu_refresh,
       retro_task_callback_t user_cb, void *user_data)
 {
-   return task_manual_content_scan_push(do_menu_refresh, NULL, NULL,
+   return task_manual_content_scan_push(do_menu_refresh, NULL, NULL, NULL,
          user_cb, user_data);
 }
 
 #ifdef HAVE_LIBRETRODB
+bool task_push_dbscan_exts(const char *dir, const char *exts,
+      retro_task_callback_t cb, void *user_data)
+{
+   if (task_dbscan_chain_refuse())
+      return false;
+   manual_content_scan_set_menu_content_dir_kind(dir,
+         MANUAL_CONTENT_SCAN_PATH_FOLDER);
+   return task_manual_content_scan_push(false, NULL, NULL, exts, cb,
+         user_data);
+}
+
 bool task_push_manual_content_scan_group(const struct string_list *group,
       const char *cli_name, retro_task_callback_t user_cb, void *user_data)
 {
    if (!group || !group->size)
       return false;
-   return task_manual_content_scan_push(false, cli_name, group,
+   return task_manual_content_scan_push(false, cli_name, group, NULL,
          user_cb, user_data);
 }
 #endif
@@ -7525,7 +7550,7 @@ static bool dbscan_chain_push_refreshed(dbscan_chain_t *chain,
       {
          dbscan_chain_single_warn(chain, *name,
                item->overrides ? item->overrides->flags : 0);
-         if (task_manual_content_scan_push(false, *name, chain->group,
+         if (task_manual_content_scan_push(false, *name, chain->group, NULL,
                dbscan_chain_scan_cb, chain))
          {
             chain->name = *name;

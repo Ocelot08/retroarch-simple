@@ -902,18 +902,31 @@ void menu_first_run_download_start(void);
 /* Quick Setup, in menu_cbs_ok.c: open() shows its first page, poll()
  * takes the folder Android's picker gave it */
 void menu_cbs_simple_setup_open(void);
+/* Not opened by itself again */
+void menu_cbs_simple_setup_seen(void);
 void menu_cbs_simple_setup_poll(void);
+
+#define MENU_SIMPLE_SETUP_LINES 48
+
+/* A page of Quick Setup, but for its rows */
+typedef struct
+{
+   char title[64];
+   char copy[320];                  /* a paragraph a line */
+   char line[MENU_SIMPLE_SETUP_LINES][2][64]; /* a system, its core or file */
+   unsigned lines;
+   unsigned step;                   /* of 4 */
+   unsigned cores;                  /* to download */
+   bool cards;                      /* the first two rows are */
+} menu_simple_setup_t;
+
+/* Reads the page for @step, "" for the first; get() is the last read */
+const menu_simple_setup_t *menu_cbs_simple_setup_page(const char *step);
+const menu_simple_setup_t *menu_cbs_simple_setup_get(void);
 /* The core for the system @db at @i in its list, while @i is in it */
 bool menu_cbs_simple_setup_core(unsigned i, const char **db,
       const char **core);
 size_t menu_cbs_simple_system_name(const char *db, char *s, size_t len);
-/* 0: no scan, 1: scanning, 2: scanned */
-unsigned menu_cbs_simple_setup_scan(void);
-#ifdef HAVE_NETWORKING
-/* The core list's file for @core, NULL before the list is fetched */
-const char *menu_cbs_simple_setup_file(const char *core, bool *have);
-void menu_cbs_simple_setup_download(void);
-#endif
 void menu_dialog_confirm(struct menu_state *menu_st);
 
 extern const menu_ctx_driver_t *menu_ctx_drivers[];

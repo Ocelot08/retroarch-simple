@@ -4798,9 +4798,33 @@ int action_ok_path_use_directory(const char *path,
 }
 
 #ifdef HAVE_LIBRETRODB
+static void simple_setup_scan_folder(const char *dir);
+
 static int action_ok_path_scan_directory(const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
+   /* The folder for Quick Setup, which the browser was opened from */
+   if (menu_displaylist_simple_menu())
+   {
+      size_t i;
+      menu_list_t *menu_list = menu_state_get_ptr()->entries.list;
+      file_list_t *stack     = menu_list ? MENU_LIST_GET(menu_list, 0)
+         : NULL;
+      for (i = 0; stack && i < stack->size; i++)
+         if (string_is_equal(stack->list[i].label,
+                  MENU_ENUM_LABEL_DEFERRED_SIMPLE_SETUP_LIST_STR))
+         {
+            char dir[PATH_MAX_LENGTH];
+            const char *menu_path = NULL;
+            menu_entries_get_last_stack(&menu_path, NULL, NULL, NULL, NULL);
+            fill_pathname_expand_special(dir, menu_path ? menu_path : "",
+                  sizeof(dir));
+            menu_entries_flush_stack(
+                  MENU_ENUM_LABEL_DEFERRED_SIMPLE_SETUP_LIST_STR, 0);
+            simple_setup_scan_folder(dir);
+            return 0;
+         }
+   }
    return action_scan_directory(NULL, label, type, idx);
 }
 #endif
@@ -5760,12 +5784,22 @@ static int action_ok_undo_save_state(const char *path,
 
 #ifdef HAVE_NETWORKING
 
+#if defined(HAVE_LIBRETRODB) && defined(HAVE_COMPRESSION)
+/* The databases are being fetched; and as that ends, well or not */
+static bool simple_setup_db_busy;
+static void simple_setup_db_done(void);
+#endif
+
 #ifdef HAVE_COMPRESSION
 static void cb_decompressed(retro_task_t *task,
       void *task_data, void *user_data, const char *err)
 {
    decompress_task_data_t *dec = (decompress_task_data_t*)task_data;
 
+#ifdef HAVE_LIBRETRODB
+   if ((unsigned)(uintptr_t)user_data == MENU_ENUM_LABEL_CB_UPDATE_DATABASES)
+      simple_setup_db_done();
+#endif
    if (dec && !err)
    {
       unsigned enum_idx = (unsigned)(uintptr_t)user_data;
@@ -6332,6 +6366,12 @@ void cb_generic_download(retro_task_t *task,
 #endif
 
 finish:
+#if defined(HAVE_LIBRETRODB) && defined(HAVE_COMPRESSION)
+   /* Else it is extracted next */
+   if (     transf && (err || !data)
+         && transf->enum_idx == MENU_ENUM_LABEL_CB_UPDATE_DATABASES)
+      simple_setup_db_done();
+#endif
    if (err)
    {
       RARCH_ERR("[Updater] Download of \"%s\" failed: %s.\n",
@@ -6680,6 +6720,10 @@ static int action_ok_sideload_core(const char *path,
  * overlays...) by its CB enum, for callers outside a menu entry */
 int action_ok_download_bundle(enum msg_hash_enums enum_idx)
 {
+#if defined(HAVE_LIBRETRODB) && defined(HAVE_COMPRESSION)
+   if (enum_idx == MENU_ENUM_LABEL_CB_UPDATE_DATABASES)
+      simple_setup_db_busy = true;
+#endif
    return action_ok_download_generic("", "", NULL, 0, 0, 0, enum_idx);
 }
 
@@ -9449,11 +9493,13 @@ static int action_ok_simple_keep(const char *path,
 #endif
 
 /* Quick Setup in the Simple layout: one page per step, the step in the
- * list's path. A first pass; its words are placeholders. */
-#define SIMPLE_SETUP_WELCOME "1"
-#define SIMPLE_SETUP_FOLDER  "2"
-#define SIMPLE_SETUP_CORES   "3"
-#define SIMPLE_SETUP_DONE    "4"
+ * list's path (menu_displaylist_simple_setup() has their rows) */
+#define SIMPLE_SETUP_LAYOUT "1"
+#define SIMPLE_SETUP_FOLDER "2"
+#define SIMPLE_SETUP_CORES  "3"
+#define SIMPLE_SETUP_BIOS   "bios"
+#define SIMPLE_SETUP_DONE   "4"
+#define SIMPLE_SETUP_SYSTEMS 256
 
 /* The suggested core for a system, by its database name, in the order
  * the Cores page lists them, with a short name where cutting the
@@ -9567,11 +9613,44 @@ static const char *const simple_setup_cores[][3] = {
       NULL }
 };
 
-/* 0: no scan, 1: scanning, 2: scanned */
-static unsigned simple_setup_scan;
-#ifdef HAVE_NETWORKING
-static bool simple_setup_asked;
-#endif
+/* Systems whose games do not start without a file that no one can hand
+ * out: the file as the page names it, and those that will do, any one of
+ * them, in the system folder. From the cores' documentation. MSX's are
+ * a free download in System Files. */
+static const char *const simple_setup_bios[][3] = {
+   { "Nintendo - Family Computer Disk System", "disksys.rom",
+      "disksys.rom" },
+   { "Nintendo - Nintendo DSi", "dsi_nand.bin + 3",
+      "dsi_nand.bin" },
+   { "Nintendo - Nintendo DSi Decrypted", "dsi_nand.bin + 3",
+      "dsi_nand.bin" },
+   { "Nintendo - Nintendo DSi (Digital)", "dsi_nand.bin + 3",
+      "dsi_nand.bin" },
+   { "Sega - Mega-CD - Sega CD", "bios_CD_U/E/J.bin",
+      "bios_CD_U.bin|bios_CD_E.bin|bios_CD_J.bin" },
+   { "Sega - Saturn", "saturn_bios.bin",
+      "saturn_bios.bin" },
+   { "Sega - Naomi", "dc/naomi.zip",
+      "dc/naomi.zip" },
+   { "Sega - Naomi 2", "dc/naomi2.zip",
+      "dc/naomi2.zip" },
+   { "Atomiswave", "dc/awbios.zip",
+      "dc/awbios.zip" },
+   { "Sony - PlayStation 2", "pcsx2/bios folder",
+      "pcsx2/bios" },
+   { "NEC - PC Engine CD - TurboGrafx-CD", "syscard3.pce",
+      "syscard3.pce|syscard2.pce|syscard1.pce" },
+   { "Commodore - CD32", "kick40060.CD32",
+      "kick40060.CD32|amiga-os-310-cd32.rom" },
+   { "Commodore - CDTV", "kick34005.CDTV",
+      "kick34005.CDTV|amiga-os-130-cdtv-ext.rom" },
+   { "Coleco - ColecoVision", "colecovision.rom",
+      "colecovision.rom|coleco.rom|os7.u2" }
+};
+
+static menu_simple_setup_t simple_setup;
+/* A scan begun by Quick Setup is running */
+static bool simple_setup_scanning;
 
 bool menu_cbs_simple_setup_core(unsigned i, const char **db,
       const char **core)
@@ -9610,16 +9689,15 @@ size_t menu_cbs_simple_system_name(const char *db, char *s, size_t len)
    return strlcpy(s, cut + 3, len);
 }
 
-unsigned menu_cbs_simple_setup_scan(void)
-{
-   return simple_setup_scan;
-}
-
 static void simple_setup_push(const char *step)
 {
    generic_action_ok_displaylist_push(step, NULL,
          MENU_ENUM_LABEL_DEFERRED_SIMPLE_SETUP_LIST_STR,
          MENU_SETTING_ACTION, 0, 0, ACTION_OK_DL_SIMPLE_SETUP_LIST);
+   /* The first page starts on the mode in use */
+   menu_state_get_ptr()->selection_ptr =
+         string_is_equal(step, SIMPLE_SETUP_LAYOUT)
+      && config_get_ptr()->bools.menu_simple_gamepad_mode ? 1 : 0;
 }
 
 /* The core list, for the Cores page to name what is installed */
@@ -9641,18 +9719,116 @@ static void simple_setup_list_cores(void)
 #endif
 }
 
-#if defined(ANDROID) && defined(HAVE_SAF)
 #ifdef HAVE_LIBRETRODB
 static void simple_setup_scanned(retro_task_t *task,
       void *task_data, void *user_data, const char *err)
 {
    struct menu_state *menu_st = menu_state_get_ptr();
-   simple_setup_scan          = 2;
+   simple_setup_scanning      = false;
    /* As after any scan: the new lists in the menu's tabs */
    if (menu_st->driver_ctx->environ_cb)
       menu_st->driver_ctx->environ_cb(MENU_ENVIRON_RESET_HORIZONTAL_LIST,
             NULL, menu_st->userdata);
    menu_st->flags            |= MENU_ST_FLAG_ENTRIES_NEED_REFRESH;
+}
+
+/* The games come first here, and the cores for them after, while a scan
+ * looks only at the files the installed cores open: this one is given the
+ * file types of every core there is, from their info files */
+static bool simple_setup_scan_push(const char *dir)
+{
+   size_t i;
+   bool ret;
+   struct string_list *exts  = string_list_new();
+   struct string_list *infos = dir_list_new(
+         config_get_ptr()->paths.path_libretro_info, "info",
+         false, false, false, false);
+   char *all                 = NULL;
+
+   for (i = 0; exts && infos && i < infos->size; i++)
+   {
+      char *types         = NULL;
+      config_file_t *conf = config_file_new_from_path_to_string(
+            infos->elems[i].data);
+      if (!conf)
+         continue;
+      if (config_get_string(conf, "supported_extensions", &types) && types)
+      {
+         size_t j;
+         struct string_list *list = string_split(types, "|");
+         for (j = 0; list && j < list->size; j++)
+         {
+            union string_list_elem_attr attr;
+            attr.i = 0;
+            if (     *list->elems[j].data
+                  && !string_list_find_elem(exts, list->elems[j].data))
+               string_list_append(exts, list->elems[j].data, attr);
+         }
+         if (list)
+            string_list_free(list);
+      }
+      free(types);
+      config_file_free(conf);
+   }
+
+   if (exts && exts->size)
+   {
+      size_t len = 1;
+      for (i = 0; i < exts->size; i++)
+         len += strlen(exts->elems[i].data) + 1;
+      if ((all = (char*)malloc(len)))
+         string_list_join_concat(all, len, exts, "|");
+   }
+   ret = all
+      ? task_push_dbscan_exts(dir, all, simple_setup_scanned, NULL)
+      : task_push_dbscan_known(dir, true, simple_setup_scanned, NULL);
+   free(all);
+   if (infos)
+      dir_list_free(infos);
+   if (exts)
+      string_list_free(exts);
+   return ret;
+}
+#endif
+
+#if defined(HAVE_LIBRETRODB) && defined(HAVE_NETWORKING) && defined(HAVE_COMPRESSION)
+/* The folder to scan once the databases are there, or "" */
+static char simple_setup_dir[PATH_MAX_LENGTH];
+
+static void simple_setup_db_done(void)
+{
+   char dir[PATH_MAX_LENGTH];
+   simple_setup_db_busy = false;
+   if (!*simple_setup_dir)
+      return;
+   strlcpy(dir, simple_setup_dir, sizeof(dir));
+   simple_setup_dir[0]   = '\0';
+   simple_setup_scanning = simple_setup_scan_push(dir);
+   menu_state_get_ptr()->flags |= MENU_ST_FLAG_ENTRIES_NEED_REFRESH;
+}
+
+/* A scan knows games by the databases, which a new install is without:
+ * these are fetched first */
+static bool simple_setup_db_wait(const char *dir)
+{
+   if (!simple_setup_db_busy)
+   {
+      struct string_list *rdbs = dir_list_new(
+            config_get_ptr()->paths.path_content_database, "rdb",
+            false, false, false, false);
+      bool have                = rdbs && rdbs->size;
+      if (rdbs)
+         dir_list_free(rdbs);
+      if (have)
+         return false;
+   }
+   strlcpy(simple_setup_dir, dir, sizeof(simple_setup_dir));
+   if (!simple_setup_db_busy)
+   {
+      generic_action_ok_command(CMD_EVENT_NETWORK_INIT);
+      action_ok_download_bundle(MENU_ENUM_LABEL_CB_UPDATE_DATABASES);
+   }
+   return true;
 }
 #endif
 
@@ -9660,17 +9836,21 @@ static void simple_setup_scanned(retro_task_t *task,
 static void simple_setup_scan_folder(const char *dir)
 {
 #ifdef HAVE_LIBRETRODB
-   if (task_push_dbscan_known(dir, true, simple_setup_scanned, NULL))
-      simple_setup_scan = 1;
+#if defined(HAVE_NETWORKING) && defined(HAVE_COMPRESSION)
+   if (simple_setup_db_wait(dir))
+      simple_setup_scanning = true;
+   else
+#endif
+   if (simple_setup_scan_push(dir))
+      simple_setup_scanning = true;
 #endif
    simple_setup_list_cores();
    simple_setup_push(SIMPLE_SETUP_CORES);
 }
-#endif
 
 void menu_cbs_simple_setup_open(void)
 {
-   simple_setup_push(SIMPLE_SETUP_WELCOME);
+   simple_setup_push(SIMPLE_SETUP_LAYOUT);
 }
 
 /* The folder chosen in Android's picker, on the main thread */
@@ -9683,8 +9863,7 @@ void menu_cbs_simple_setup_poll(void)
 #endif
 }
 
-/* Done or skipped: not opened by itself again */
-static void simple_setup_finish(void)
+void menu_cbs_simple_setup_seen(void)
 {
    settings_t *settings = config_get_ptr();
    configuration_set_bool(settings,
@@ -9694,65 +9873,384 @@ static void simple_setup_finish(void)
          && !(runloop_get_flags() & RUNLOOP_FLAG_CORE_RUNNING))
       command_event(CMD_EVENT_MENU_SAVE_CURRENT_CONFIG, NULL);
 #endif
+}
+
+/* Done or cancelled */
+static void simple_setup_finish(void)
+{
+   menu_cbs_simple_setup_seen();
    menu_entries_flush_stack(MENU_ENUM_LABEL_MAIN_MENU_STR, 0);
 }
 
-#ifdef HAVE_NETWORKING
-/* The core list's file for @core, or NULL */
-const char *menu_cbs_simple_setup_file(const char *core, bool *have)
+/* A system the scan found */
+typedef struct
 {
-   size_t i;
-   size_t len                     = strlen(core);
-   core_updater_list_t *core_list = core_updater_list_get_cached();
+   char db[128];
+   char core[64];             /* the suggested core's short name */
+   const char *file;          /* and its file in the core list */
+   unsigned cores;            /* in the core list for it */
+   unsigned suggested;        /* its place in simple_setup_cores */
+   bool have;                 /* the suggested core is installed */
+} simple_setup_system_t;
 
-   if (!core_list)
-      return NULL;
-   for (i = 0; i < core_updater_list_size(core_list); i++)
+static bool simple_setup_in(const char *list, const char *name)
+{
+   size_t n = strlen(name);
+   while (list && *list)
+   {
+      size_t len = strcspn(list, "|");
+      if (len == n && !strncmp(list, name, n))
+         return true;
+      list += len;
+      if (*list)
+         list++;
+   }
+   return false;
+}
+
+/* The suggested core for @sys: the one approved for it, or the only one
+ * there is */
+static void simple_setup_core_find(simple_setup_system_t *sys)
+{
+#ifdef HAVE_NETWORKING
+   size_t i;
+   const core_updater_list_entry_t *best = NULL;
+   const core_updater_list_entry_t *only = NULL;
+   const char *want                      =
+        sys->suggested < ARRAY_SIZE(simple_setup_cores)
+      ? simple_setup_cores[sys->suggested][1] : "";
+   size_t len                            = strlen(want);
+   core_updater_list_t *core_list        = core_updater_list_get_cached();
+
+   for (i = 0; core_list && i < core_updater_list_size(core_list); i++)
    {
       const core_updater_list_entry_t *entry = NULL;
-      if (     core_updater_list_get_index(core_list, i, &entry)
-            && entry->remote_filename
-            && !strncmp(entry->remote_filename, core, len)
+      if (     !core_updater_list_get_index(core_list, i, &entry)
+            || !entry->remote_filename)
+         continue;
+      if (     len && !strncmp(entry->remote_filename, want, len)
             && string_starts_with(entry->remote_filename + len,
                "_libretro"))
+         best = entry;
+      if (simple_setup_in(entry->systems, sys->db))
       {
-         *have = path_is_valid(entry->local_core_path);
-         return entry->remote_filename;
+         only = entry;
+         sys->cores++;
       }
+   }
+   if (!best && sys->cores == 1)
+      best = only;
+   if (!best)
+      return;
+   sys->file = best->remote_filename;
+   sys->have = path_is_valid(best->local_core_path);
+   if (best->core_name)
+      strlcpy(sys->core, best->core_name, sizeof(sys->core));
+   else
+   {
+      char *cut;
+      strlcpy(sys->core, best->remote_filename, sizeof(sys->core));
+      if ((cut = strstr(sys->core, "_libretro")))
+         *cut = '\0';
+   }
+#endif
+}
+
+/* The systems with a list of games: those with an approved core in its
+ * order, then the rest A to Z. A list of one's own making, of no system
+ * there is a core for, is not one. NULL without any; to be freed. */
+static simple_setup_system_t *simple_setup_find(unsigned *count)
+{
+   size_t i, j;
+   unsigned at                = 0;
+   settings_t *settings       = config_get_ptr();
+   simple_setup_system_t *sys = NULL;
+   struct string_list *lpls   = dir_list_new(
+         settings->paths.directory_playlist, "lpl",
+         false, false, false, false);
+
+   *count = 0;
+   if (!lpls)
+      return NULL;
+   dir_list_sort(lpls, true);
+   if (!(sys = (simple_setup_system_t*)calloc(SIMPLE_SETUP_SYSTEMS,
+               sizeof(*sys))))
+   {
+      dir_list_free(lpls);
+      return NULL;
+   }
+   for (j = 0; j <= ARRAY_SIZE(simple_setup_cores); j++)
+      for (i = 0; i < lpls->size && at < SIMPLE_SETUP_SYSTEMS; i++)
+      {
+         size_t k;
+         simple_setup_system_t *now = &sys[at];
+         memset(now, 0, sizeof(*now));
+         strlcpy(now->db, path_basename(lpls->elems[i].data),
+               sizeof(now->db));
+         path_remove_extension(now->db);
+         if (j < ARRAY_SIZE(simple_setup_cores))
+         {
+            if (!string_is_equal(now->db, simple_setup_cores[j][0]))
+               continue;
+         }
+         else
+         {
+            for (k = 0; k < ARRAY_SIZE(simple_setup_cores); k++)
+               if (string_is_equal(now->db, simple_setup_cores[k][0]))
+                  break;
+            if (k < ARRAY_SIZE(simple_setup_cores))
+               continue;
+         }
+         now->suggested = (unsigned)j;
+         simple_setup_core_find(now);
+         if (j == ARRAY_SIZE(simple_setup_cores) && !now->cores)
+            continue;
+         at++;
+      }
+   dir_list_free(lpls);
+   *count = at;
+   if (!at)
+   {
+      free(sys);
+      return NULL;
+   }
+   return sys;
+}
+
+/* Whether system @i needs its suggested core, not needed by one before */
+static bool simple_setup_wants(const simple_setup_system_t *sys, unsigned i)
+{
+   unsigned j;
+   if (!sys[i].file || sys[i].have)
+      return false;
+   for (j = 0; j < i; j++)
+      if (sys[j].file && string_is_equal(sys[j].file, sys[i].file))
+         return false;
+   return true;
+}
+
+/* The file @db's games need, if it is not there; or NULL */
+static const char *simple_setup_bios_missing(const char *db)
+{
+   size_t i;
+   const char *dir = config_get_ptr()->paths.directory_system;
+   for (i = 0; i < ARRAY_SIZE(simple_setup_bios); i++)
+   {
+      const char *p = simple_setup_bios[i][2];
+      if (!string_is_equal(simple_setup_bios[i][0], db))
+         continue;
+      while (*p)
+      {
+         char name[64];
+         char path[PATH_MAX_LENGTH];
+         size_t n = strcspn(p, "|");
+         strlcpy(name, p, MIN(n + 1, sizeof(name)));
+         fill_pathname_join_special(path, dir, name, sizeof(path));
+         if (path_is_valid(path))
+            return NULL;
+         p += n;
+         if (*p)
+            p++;
+      }
+      return simple_setup_bios[i][1];
    }
    return NULL;
 }
 
-/* Downloads, once each, the cores for the systems found */
-void menu_cbs_simple_setup_download(void)
+static unsigned simple_setup_games(const char *db)
 {
-   unsigned i, j;
-   char lpl[PATH_MAX_LENGTH];
+   playlist_config_t cfg;
+   playlist_t *pl;
+   char path[PATH_MAX_LENGTH];
+   unsigned games       = 0;
    settings_t *settings = config_get_ptr();
 
-   simple_setup_asked   = true;
-   generic_action_ok_command(CMD_EVENT_NETWORK_INIT);
-   for (i = 0; i < ARRAY_SIZE(simple_setup_cores); i++)
+   fill_pathname_join_special(path, settings->paths.directory_playlist,
+         db, sizeof(path));
+   strlcat(path, ".lpl", sizeof(path));
+   memset(&cfg, 0, sizeof(cfg));
+   cfg.capacity            = COLLECTION_SIZE;
+   cfg.old_format          = settings->bools.playlist_use_old_format;
+   cfg.compress            = settings->bools.playlist_compression;
+   cfg.fuzzy_archive_match = settings->bools.playlist_fuzzy_archive_match;
+   playlist_config_set_path(&cfg, path);
+   if ((pl = playlist_init(&cfg)))
    {
-      bool have        = false;
-      bool again       = false;
-      const char *file = NULL;
-      fill_pathname_join_special(lpl,
-            settings->paths.directory_playlist, simple_setup_cores[i][0],
-            sizeof(lpl));
-      strlcat(lpl, ".lpl", sizeof(lpl));
-      if (!path_is_valid(lpl))
-         continue;
-      for (j = 0; j < i; j++)
-         if (string_is_equal(simple_setup_cores[j][1],
-                  simple_setup_cores[i][1]))
-            again = true;
-      file = menu_cbs_simple_setup_file(simple_setup_cores[i][1], &have);
-      if (file && !have && !again)
-         action_ok_core_updater_download(file, NULL, 0, 0, 0);
+      games = (unsigned)playlist_size(pl);
+      playlist_free(pl);
    }
+   return games;
 }
+
+static void simple_setup_line(const char *db, const char *note)
+{
+   if (simple_setup.lines >= MENU_SIMPLE_SETUP_LINES)
+      return;
+   menu_cbs_simple_system_name(db,
+         simple_setup.line[simple_setup.lines][0],
+         sizeof(simple_setup.line[0][0]));
+   strlcpy(simple_setup.line[simple_setup.lines][1], note,
+         sizeof(simple_setup.line[0][1]));
+   simple_setup.lines++;
+}
+
+#define SETUP_STR(e) msg_hash_to_str(MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_##e)
+
+/* Step 3's: the systems found, less those with their core */
+static void simple_setup_page_cores(const simple_setup_system_t *sys,
+      unsigned count)
+{
+   unsigned i;
+   menu_simple_setup_t *page = &simple_setup;
+#ifdef HAVE_NETWORKING
+   core_updater_list_t *core_list = core_updater_list_get_cached();
+   if (!core_list || !core_updater_list_size(core_list))
+   {
+      strlcpy(page->copy, SETUP_STR(LISTING), sizeof(page->copy));
+      return;
+   }
 #endif
+   for (i = 0; i < count; i++)
+   {
+      char note[64];
+      if (sys[i].have)
+         continue;
+      if (simple_setup_wants(sys, i))
+         page->cores++;
+      strlcpy(note, sys[i].core, sizeof(note));
+      /* Several to choose from, none of them suggested */
+      if (!sys[i].file && sys[i].cores)
+         snprintf(note, sizeof(note), "%u cores", sys[i].cores);
+      simple_setup_line(sys[i].db, note);
+   }
+   if (count == 1)
+      strlcpy(page->copy, page->lines ? SETUP_STR(COPY_CORES_ONE)
+            : SETUP_STR(COPY_HAVE_ONE), sizeof(page->copy));
+   else
+      snprintf(page->copy, sizeof(page->copy), page->lines
+            ? SETUP_STR(COPY_CORES) : SETUP_STR(COPY_HAVE), count);
+}
+
+const menu_simple_setup_t *menu_cbs_simple_setup_page(const char *step)
+{
+   unsigned i;
+   unsigned count             = 0;
+   menu_simple_setup_t *page  = &simple_setup;
+   simple_setup_system_t *sys = NULL;
+
+   memset(page, 0, sizeof(*page));
+   if (string_is_equal(step, SIMPLE_SETUP_FOLDER))
+   {
+      page->step = 2;
+      strlcpy(page->title, SETUP_STR(ASK_FOLDER), sizeof(page->title));
+      strlcpy(page->copy, SETUP_STR(COPY_FOLDER), sizeof(page->copy));
+      return page;
+   }
+   if (     !string_is_equal(step, SIMPLE_SETUP_CORES)
+         && !string_is_equal(step, SIMPLE_SETUP_BIOS)
+         && !string_is_equal(step, SIMPLE_SETUP_DONE))
+   {
+      page->step  = 1;
+      page->cards = true;
+      strlcpy(page->title, SETUP_STR(ASK_LAYOUT), sizeof(page->title));
+      strlcpy(page->copy, SETUP_STR(COPY_LAYOUT), sizeof(page->copy));
+      return page;
+   }
+
+   sys = simple_setup_find(&count);
+   if (string_is_equal(step, SIMPLE_SETUP_BIOS))
+   {
+      page->step = 3;
+      for (i = 0; i < count; i++)
+      {
+         const char *file = simple_setup_bios_missing(sys[i].db);
+         if (file)
+            simple_setup_line(sys[i].db, file);
+      }
+      if (page->lines == 1)
+      {
+         strlcpy(page->title, SETUP_STR(ASK_BIOS_ONE), sizeof(page->title));
+         strlcpy(page->copy, SETUP_STR(COPY_BIOS_ONE), sizeof(page->copy));
+      }
+      else
+      {
+         snprintf(page->title, sizeof(page->title), SETUP_STR(ASK_BIOS),
+               page->lines);
+         strlcpy(page->copy, SETUP_STR(COPY_BIOS), sizeof(page->copy));
+      }
+      if (page->lines < count)
+      {
+         strlcat(page->copy, "\n", sizeof(page->copy));
+         strlcat(page->copy, page->lines == 1 ? SETUP_STR(COPY_REST_ONE)
+               : SETUP_STR(COPY_REST), sizeof(page->copy));
+      }
+   }
+   else
+   {
+      bool done  = string_is_equal(step, SIMPLE_SETUP_DONE);
+      page->step = done ? 4 : 3;
+      strlcpy(page->title, done ? SETUP_STR(ASK_DONE)
+            : SETUP_STR(ASK_CORES), sizeof(page->title));
+      if (simple_setup_scanning)
+         strlcpy(page->copy, SETUP_STR(WAIT), sizeof(page->copy));
+      else if (!count)
+      {
+         if (!done)
+            strlcpy(page->copy, SETUP_STR(NONE), sizeof(page->copy));
+      }
+      else if (!done)
+         simple_setup_page_cores(sys, count);
+      else
+      {
+         unsigned games = 0;
+         for (i = 0; i < count; i++)
+            games += simple_setup_games(sys[i].db);
+         if (games == 1)
+            strlcpy(page->copy, SETUP_STR(COPY_DONE_ONE),
+                  sizeof(page->copy));
+         else if (games && count == 1)
+            snprintf(page->copy, sizeof(page->copy),
+                  SETUP_STR(COPY_DONE_SYSTEM), games);
+         else if (games)
+            snprintf(page->copy, sizeof(page->copy),
+                  SETUP_STR(COPY_DONE), games, count);
+      }
+   }
+   free(sys);
+   return page;
+}
+#undef SETUP_STR
+
+const menu_simple_setup_t *menu_cbs_simple_setup_get(void)
+{
+   return &simple_setup;
+}
+
+/* On from the Cores page: with @download the cores are fetched, in the
+ * background, and with a file missing its page is next */
+static void simple_setup_cores_next(bool download)
+{
+   unsigned i;
+   unsigned count             = 0;
+   bool bios                  = false;
+   simple_setup_system_t *sys = simple_setup_find(&count);
+
+#ifdef HAVE_NETWORKING
+   if (download)
+      generic_action_ok_command(CMD_EVENT_NETWORK_INIT);
+#endif
+   for (i = 0; i < count; i++)
+   {
+#ifdef HAVE_NETWORKING
+      if (download && simple_setup_wants(sys, i))
+         action_ok_core_updater_download(sys[i].file, NULL, 0, 0, 0);
+#endif
+      if (!simple_setup_scanning && simple_setup_bios_missing(sys[i].db))
+         bios = true;
+   }
+   free(sys);
+   simple_setup_push(bios ? SIMPLE_SETUP_BIOS : SIMPLE_SETUP_DONE);
+}
 
 #ifdef HAVE_NETWORKING
 /* A system on the Cores page: its cores, from the list already here */
@@ -9769,67 +10267,44 @@ static int action_ok_simple_core_system(const char *path,
 static int action_ok_simple_setup(const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
-   const char *step = NULL;
-   menu_entries_get_last_stack(&step, NULL, NULL, NULL, NULL);
+   settings_t *settings = config_get_ptr();
 
    if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_STR))
       menu_cbs_simple_setup_open();
-   else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_SKIP_STR))
-      simple_setup_finish();
-   else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_START_STR))
+   else if (   string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_TOUCH_STR)
+            || string_is_equal(label,
+               MENU_ENUM_LABEL_SIMPLE_SETUP_CONTROLLER_STR))
+   {
+      configuration_set_bool(settings,
+            settings->bools.menu_simple_gamepad_mode,
+            string_is_equal(label,
+               MENU_ENUM_LABEL_SIMPLE_SETUP_CONTROLLER_STR));
       simple_setup_push(SIMPLE_SETUP_FOLDER);
+   }
    else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_FOLDER_STR))
    {
 #if defined(ANDROID) && defined(HAVE_SAF)
       android_saf_setup_ask();
 #else
-      /* RetroArch's own folder browser, with Scan This Directory */
-      filebrowser_clear_type();
-      return generic_action_ok_displaylist_push(path, NULL,
-            MENU_ENUM_LABEL_SCAN_DIRECTORY_STR, type, idx, entry_idx,
-            ACTION_OK_DL_PUSH_DEFAULT);
+      /* RetroArch's own folder browser; Scan This Directory comes back
+       * to simple_setup_scan_folder() */
+      return action_ok_scan_directory_list(path,
+            MENU_ENUM_LABEL_SCAN_DIRECTORY_STR, type, idx, entry_idx);
 #endif
    }
-   else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_NEXT_STR))
-   {
-      if (string_is_equal(step, SIMPLE_SETUP_FOLDER))
-      {
-         simple_setup_list_cores();
-         simple_setup_push(SIMPLE_SETUP_CORES);
-      }
-      else
-         simple_setup_push(SIMPLE_SETUP_DONE);
-   }
-#ifdef HAVE_NETWORKING
    else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_CORES_STR))
-   {
-      /* Asked once, before the first download */
-      if (simple_setup_asked)
-         menu_cbs_simple_setup_download();
-      else
-      {
-         struct menu_state *menu_st = menu_state_get_ptr();
-         menu_dialog_confirm_set(menu_st, MSG_SIMPLE_SETUP_DOWNLOAD,
-               CMD_EVENT_MENU_SIMPLE_SETUP_CORES);
-         action_ok_dialog_init(menu_st);
-      }
-   }
-#endif
-   else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_GAMES_STR))
-   {
+      simple_setup_cores_next(true);
+   else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_LATER_STR))
+      simple_setup_cores_next(false);
+   else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_BACK_STR))
+      return action_cancel_pop_default(NULL, NULL, 0, 0);
+   else if (   string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_SKIP_STR)
+            || string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_DONE_STR))
       simple_setup_finish();
-      return generic_action_ok_displaylist_push("", NULL,
-            MENU_ENUM_LABEL_SIMPLE_GAMES_STR, MENU_SETTING_ACTION,
-            0, 0, ACTION_OK_DL_SIMPLE_GAMES_LIST);
-   }
+   else
+      simple_setup_push(SIMPLE_SETUP_DONE);
    return 0;
 }
-
-/* As changing Menu Layout does, from the top of the menu */
-#ifdef ANDROID
-/* As in menu_setting.c: platform_unix.h brings in JNI */
-void android_app_update_viewport_inset(void);
-#endif
 
 /* Opens a More row in place in the simple driver, which can draw it; the
  * classic list in the others */
@@ -9859,23 +10334,6 @@ static int action_ok_simple_more(const char *path,
    if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_DOWNLOADS_MORE_STR))
       return action_ok_simple_alias(path, label, type, idx, entry_idx);
    return action_ok_dl_from_map(path, label, type, idx, entry_idx);
-}
-
-static int action_ok_simple_classic(const char *path,
-      const char *label, unsigned type, size_t idx, size_t entry_idx)
-{
-   settings_t *settings       = config_get_ptr();
-   struct menu_state *menu_st = menu_state_get_ptr();
-
-   configuration_set_uint(settings, settings->uints.menu_layout,
-         MENU_LAYOUT_CLASSIC);
-#ifdef ANDROID
-   android_app_update_viewport_inset();
-#endif
-   menu_entries_flush_stack(MENU_ENUM_LABEL_MAIN_MENU_STR, 0);
-   menu_st->flags |= MENU_ST_FLAG_PREVENT_POPULATE
-                   | MENU_ST_FLAG_ENTRIES_NEED_REFRESH;
-   return 0;
 }
 
 static int action_ok_start_core(const char *path,
@@ -11400,14 +11858,17 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
          {MENU_ENUM_LABEL_SIMPLE_ABOUT, action_ok_simple_alias},
          {MENU_ENUM_LABEL_SIMPLE_GAME_MENU, action_ok_simple_alias},
          {MENU_ENUM_LABEL_SIMPLE_GAME_OPTIONS, action_ok_simple_alias},
-         {MENU_ENUM_LABEL_SIMPLE_CLASSIC, action_ok_simple_classic},
          {MENU_ENUM_LABEL_SIMPLE_SETUP, action_ok_simple_setup},
-         {MENU_ENUM_LABEL_SIMPLE_SETUP_START, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_TOUCH, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_CONTROLLER, action_ok_simple_setup},
          {MENU_ENUM_LABEL_SIMPLE_SETUP_SKIP, action_ok_simple_setup},
          {MENU_ENUM_LABEL_SIMPLE_SETUP_FOLDER, action_ok_simple_setup},
-         {MENU_ENUM_LABEL_SIMPLE_SETUP_NEXT, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_NO_GAMES, action_ok_simple_setup},
          {MENU_ENUM_LABEL_SIMPLE_SETUP_CORES, action_ok_simple_setup},
-         {MENU_ENUM_LABEL_SIMPLE_SETUP_GAMES, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_LATER, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_BIOS, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_DONE, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_BACK, action_ok_simple_setup},
 #ifdef HAVE_CONFIGFILE
          {MENU_ENUM_LABEL_SIMPLE_KEEP_GAME, action_ok_simple_keep},
          {MENU_ENUM_LABEL_SIMPLE_KEEP_CORE, action_ok_simple_keep},

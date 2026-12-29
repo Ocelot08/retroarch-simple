@@ -369,6 +369,11 @@ bool task_push_dbscan(const char *fullpath, retro_task_callback_t cb,
  * (@is_dir) or a file. */
 bool task_push_dbscan_known(const char *fullpath, bool is_dir,
       retro_task_callback_t cb, void *user_data);
+
+/* As task_push_dbscan(), for the folder @dir and every file of the types
+ * @exts ("a|b") in it, with a core installed for them or not. */
+bool task_push_dbscan_exts(const char *dir, const char *exts,
+      retro_task_callback_t cb, void *user_data);
 #endif
 
 struct manual_content_scan_overrides;

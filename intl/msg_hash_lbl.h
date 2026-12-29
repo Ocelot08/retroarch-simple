@@ -1944,10 +1944,6 @@ MSG_HASH(
    "simple_game_screen"
    )
 MSG_HASH(
-   MENU_ENUM_LABEL_SIMPLE_CLASSIC,
-   "simple_classic"
-   )
-MSG_HASH(
    MENU_ENUM_LABEL_SIMPLE_KEEP_GAME,
    "simple_keep_game"
    )
@@ -1968,8 +1964,12 @@ MSG_HASH(
    "simple_setup"
    )
 MSG_HASH(
-   MENU_ENUM_LABEL_SIMPLE_SETUP_START,
-   "simple_setup_start"
+   MENU_ENUM_LABEL_SIMPLE_SETUP_TOUCH,
+   "simple_setup_touch"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_SIMPLE_SETUP_CONTROLLER,
+   "simple_setup_controller"
    )
 MSG_HASH(
    MENU_ENUM_LABEL_SIMPLE_SETUP_SKIP,
@@ -1980,20 +1980,28 @@ MSG_HASH(
    "simple_setup_folder"
    )
 MSG_HASH(
-   MENU_ENUM_LABEL_SIMPLE_SETUP_NEXT,
-   "simple_setup_next"
+   MENU_ENUM_LABEL_SIMPLE_SETUP_NO_GAMES,
+   "simple_setup_no_games"
    )
 MSG_HASH(
    MENU_ENUM_LABEL_SIMPLE_SETUP_CORES,
    "simple_setup_cores"
    )
 MSG_HASH(
-   MENU_ENUM_LABEL_SIMPLE_SETUP_WAIT,
-   "simple_setup_wait"
+   MENU_ENUM_LABEL_SIMPLE_SETUP_LATER,
+   "simple_setup_later"
    )
 MSG_HASH(
-   MENU_ENUM_LABEL_SIMPLE_SETUP_GAMES,
-   "simple_setup_games"
+   MENU_ENUM_LABEL_SIMPLE_SETUP_BIOS,
+   "simple_setup_bios"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_SIMPLE_SETUP_DONE,
+   "simple_setup_done"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_SIMPLE_SETUP_BACK,
+   "simple_setup_back"
    )
 MSG_HASH(
    MENU_ENUM_LABEL_DEFERRED_SIMPLE_SETUP_LIST,

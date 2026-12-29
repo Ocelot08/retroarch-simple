@@ -33174,10 +33174,6 @@ MSG_HASH(
    "This game's file can't be found."
    )
 MSG_HASH(
-   MSG_SIMPLE_SETUP_DOWNLOAD,
-   "Download the cores listed? Placeholder: this uses the internet and some storage."
-   )
-MSG_HASH(
    MSG_SIMPLE_GAME_CORE,
    "This game's core isn't installed."
    )
@@ -33335,7 +33331,7 @@ MSG_HASH(
    )
 MSG_HASH(
    MENU_ENUM_SUBLABEL_SIMPLE_HELP,
-   "Menu layout, information about this device, restart and quit."
+   "Quick Setup, information about this device, restart and quit."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_MENU_LAYOUT_CLASSIC,
@@ -33714,14 +33710,6 @@ MSG_HASH(
    "Every interface setting in RetroArch."
    )
 MSG_HASH(
-   MENU_ENUM_LABEL_VALUE_SIMPLE_CLASSIC,
-   "Switch to Classic Menu"
-   )
-MSG_HASH(
-   MENU_ENUM_SUBLABEL_SIMPLE_CLASSIC,
-   "RetroArch's own menus. To come back, set Settings > User Interface > Menu Layout to Simple."
-   )
-MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_KEEP,
    "Keep Changes?"
    )
@@ -33759,51 +33747,131 @@ MSG_HASH(
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP,
-   "Getting Started"
-   )
-MSG_HASH(
-   MENU_ENUM_SUBLABEL_SIMPLE_SETUP,
-   "Quick Setup: choose your games folder and get the cores to play them."
-   )
-MSG_HASH(
-   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_TITLE,
    "Quick Setup"
    )
 MSG_HASH(
-   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_START,
-   "Start"
+   MENU_ENUM_SUBLABEL_SIMPLE_SETUP,
+   "Choose your games folder and get the cores to play them."
    )
 MSG_HASH(
-   MENU_ENUM_SUBLABEL_SIMPLE_SETUP_START,
-   "Placeholder: choose a games folder, then get a core for each system found."
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_TOUCH,
+   "Touchscreen"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_CONTROLLER,
+   "Controller"
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_SKIP,
-   "Skip Setup"
-   )
-MSG_HASH(
-   MENU_ENUM_SUBLABEL_SIMPLE_SETUP_SKIP,
-   "It can be run again from Help > Getting Started."
+   "Cancel Quick Setup"
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_FOLDER,
-   "Choose Games Folder"
+   "Choose games folder"
    )
 MSG_HASH(
-   MENU_ENUM_SUBLABEL_SIMPLE_SETUP_FOLDER,
-   "Placeholder: the folder your games are in. It is scanned for games."
-   )
-MSG_HASH(
-   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_NEXT,
-   "Next"
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_NO_GAMES,
+   "I don't have any yet"
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_CORES,
-   "Download Cores"
+   "Download %u cores"
    )
 MSG_HASH(
-   MENU_ENUM_SUBLABEL_SIMPLE_SETUP_CORES,
-   "Placeholder: one core for each system listed."
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_CORES_ONE,
+   "Download 1 core"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_LATER,
+   "I’ll do it later"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_BIOS,
+   "Got it"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_DONE,
+   "Go to menu"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_BACK,
+   "Back"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_LAYOUT,
+   "What kind of menu layout?"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_LAYOUT,
+   "This sets how you navigate the menus. Games can still have separate controls.\nYou can change this menu format in Settings > Interface > Menu Format."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_FOLDER,
+   "Where is your games folder?"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_FOLDER,
+   "Allow folder access and point us to your games folder. It will automatically scan for your games and the right systems.\nIf it misses anything you can do a manual scan in Games > Add Folder."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_CORES,
+   "Download your cores"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_CORES,
+   "Found games for %u systems. These are the recommended cores."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_CORES_ONE,
+   "Found games for 1 system. This is the recommended core."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_HAVE,
+   "Found games for %u systems. You already have the recommended cores."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_HAVE_ONE,
+   "Found games for 1 system. You already have the recommended core."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_BIOS,
+   "%u systems need a BIOS"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_BIOS_ONE,
+   "1 system needs a BIOS"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_BIOS,
+   "Put these files in RetroArch's system folder."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_BIOS_ONE,
+   "Put this file in RetroArch's system folder."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_REST,
+   "The other systems work without them."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_REST_ONE,
+   "The other systems work without one."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_DONE,
+   "You're all set"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_DONE,
+   "%u games in %u systems are ready to play."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_DONE_SYSTEM,
+   "%u games in 1 system are ready to play."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_DONE_ONE,
+   "1 game in 1 system is ready to play."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_WAIT,
@@ -33816,22 +33884,6 @@ MSG_HASH(
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_LISTING,
    "Finding cores..."
-   )
-MSG_HASH(
-   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_HAVE,
-   "Installed"
-   )
-MSG_HASH(
-   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_GET,
-   "To download"
-   )
-MSG_HASH(
-   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_GAMES,
-   "Open Games"
-   )
-MSG_HASH(
-   MENU_ENUM_SUBLABEL_SIMPLE_SETUP_GAMES,
-   "Placeholder: setup is done."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_HOME_OWN,
@@ -33964,6 +34016,10 @@ MSG_HASH(
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_APPEARANCE,
    "Appearance"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_FORMAT,
+   "Menu Format"
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_START_HERE,

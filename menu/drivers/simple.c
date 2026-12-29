@@ -186,6 +186,24 @@ static const simple_palette_t *simple_pal = &simple_dark;
 #define SIMPLE_FAN_STEP       34.0f
 #define SIMPLE_SYS_CARDS      16           /* in view at once, at most */
 #define SIMPLE_COL_FAN        (simple_pal->fan)
+/* Quick Setup: a question, copy, a line for each system or two cards,
+ * and its rows at the bottom. The gaps and cards are for a phone's
+ * page; Gamepad Mode's are smaller. */
+#define SIMPLE_SETUP_LINE     1.125f       /* the question's, of its size */
+#define SIMPLE_SETUP_TOP      3.0f
+#define SIMPLE_SETUP_GAP      12.0f        /* question to copy, and between
+                                              paragraphs */
+#define SIMPLE_SETUP_COPY     20.0f        /* a line of copy */
+#define SIMPLE_SETUP_ABOVE    20.0f        /* what follows the copy */
+#define SIMPLE_SETUP_INFO     1.6667f      /* a system's line, of its size */
+#define SIMPLE_SETUP_BELOW    40.0f        /* the last row */
+#define SIMPLE_SETUP_CARD_H   262.0f
+#define SIMPLE_SETUP_PAD      7.0f
+#define SIMPLE_SETUP_ART_H    212.0f
+#define SIMPLE_SETUP_PHONE_W  115.0f
+#define SIMPLE_SETUP_NAME     240.0f       /* a card's name, its middle */
+#define SIMPLE_COL_PHONE      0x15171CFF   /* behind the pictures, which are
+                                              of the dark menu */
 
 enum simple_font
 {
@@ -196,6 +214,7 @@ enum simple_font
    SIMPLE_FONT_FULL,       /* RetroArch's own lists */
    SIMPLE_FONT_MARK,       /* + - and arrows */
    SIMPLE_FONT_TILE,       /* a game's name on a cover without art */
+   SIMPLE_FONT_BODY,       /* Quick Setup's copy */
    SIMPLE_FONT_LAST
 };
 
@@ -215,18 +234,18 @@ typedef struct simple_metrics
 } simple_metrics_t;
 
 static const simple_metrics_t simple_touch = {
-   { 24.0f, 30.0f, 11.0f, 48.0f, 18.0f, 24.0f, 13.0f },
+   { 24.0f, 30.0f, 11.0f, 48.0f, 18.0f, 24.0f, 13.0f, 14.0f },
    50.0f, 80.0f, 50.0f, 110.0f, 60.0f,
    360.0f, 262.0f, 304.0f, 352.0f };
 /* Touch in a window too short for Home, as in landscape. Home does not
  * scroll: with Continue and four rows it fits in 360, the least there is. */
 static const simple_metrics_t simple_short = {
-   { 24.0f, 26.0f, 11.0f, 40.0f, 18.0f, 24.0f, 13.0f },
+   { 24.0f, 26.0f, 11.0f, 40.0f, 18.0f, 24.0f, 13.0f, 14.0f },
    30.0f, 54.0f, 50.0f, 70.0f, 48.0f,
    190.0f, 80.0f, 114.0f, 154.0f };
 #define SIMPLE_HOME_ROWS 4
 static const simple_metrics_t simple_gamepad = {
-   { 17.0f, 20.0f, 9.5f, 22.0f, 14.0f, 18.0f, 10.0f },
+   { 17.0f, 20.0f, 9.5f, 22.0f, 14.0f, 18.0f, 10.0f, 14.0f },
    20.0f, 40.0f, 30.0f, 40.0f, 34.0f,
    96.0f, 46.0f, 66.0f, 88.0f };
 
@@ -364,6 +383,19 @@ typedef struct simple_handle
    bool cores;                      /* the Cores page or a system's */
    size_t cores_seen;               /* installed when it was last drawn */
    unsigned start_lines;            /* of copy under the leading row */
+   /* Quick Setup's page, laid out on the main thread; its places are
+    * from the top of the page, in pixels */
+   bool setup;
+   menu_simple_setup_t setup_page;
+   gfx_thumbnail_t setup_art[2];
+   char setup_title[160];           /* wrapped */
+   char setup_copy[640];            /* and with an empty line between
+                                       paragraphs */
+   float setup_copy_y;
+   float setup_info_y;
+   float setup_cards_y;
+   float setup_rows_y;
+   float setup_end;
    char scan_note[32];
    /* A list of games, each row with a cover, by row modulo their number */
    simple_row_art_t row_art[SIMPLE_ROW_ARTS];
@@ -443,6 +475,7 @@ typedef struct simple_handle
    bool opts_color;         /* the highlight's */
    bool downloads;          /* the Downloads page */
    bool headed;             /* a page with sections */
+   bool all_ui;             /* All Interface Settings */
    bool more_opens;         /* the More row does so in place */
    bool more_open;
    bool settings_page;
@@ -456,6 +489,8 @@ typedef struct simple_handle
    float cycle_alpha[SIMPLE_CYCLE_ROWS];
    bool cycle_still;        /* Android's "Remove animations" */
    bool setup_seen;         /* Quick Setup looked at for this layout */
+   unsigned setup_wait;     /* frames until it is */
+   unsigned layout;         /* menu_layout + 1; 0 before the first frame */
    char cycle_name[SIMPLE_CYCLE_ROWS][SIMPLE_CYCLE_NAMES][64];
    char core_note[64];
    char art_path[PATH_MAX_LENGTH];
@@ -739,7 +774,7 @@ static void simple_fonts_load(simple_handle_t *sm, bool is_threaded)
       "WorkSans-Light.ttf", "WorkSans-Light.ttf",
       "IBMPlexMono-Medium.ttf", "WorkSans-Light.ttf",
       "WorkSans-Light.ttf", "IBMPlexMono-Medium.ttf",
-      "WorkSans-Light.ttf" };
+      "WorkSans-Light.ttf", "WorkSans-Light.ttf" };
    char dir[DIR_MAX_LENGTH];
    char pkg[DIR_MAX_LENGTH];
    char path[PATH_MAX_LENGTH];
@@ -1128,6 +1163,8 @@ static gfx_thumbnail_t *simple_cover_thumb(simple_handle_t *sm,
       return c < SIMPLE_ROW_ARTS ? &sm->row_art[c].thumb : NULL;
    /* A system card's fan, a cover each past that */
    k -= SIMPLE_SHELVES + 1;
+   if (k == SIMPLE_FAN)
+      return c < ARRAY_SIZE(sm->setup_art) ? &sm->setup_art[c] : NULL;
    return (k < SIMPLE_FAN && c < SIMPLE_SYS_CARDS)
       ? &sm->sys_cards[c].thumb[k] : NULL;
 }
@@ -1542,6 +1579,11 @@ static bool simple_detail_is_fav(void);
 static float simple_shelf_step(const simple_handle_t *sm);
 static float simple_shelf_max(const simple_handle_t *sm, int k);
 static bool simple_is_shelf(const simple_handle_t *sm, size_t i);
+static bool simple_is_card(const simple_handle_t *sm, size_t i);
+static void simple_entry_rect(const simple_handle_t *sm, size_t i,
+      float *top, float *h);
+static float simple_view_top(const simple_handle_t *sm);
+static float simple_rows_bottom(const simple_handle_t *sm, unsigned dims);
 static int simple_open_cover(simple_handle_t *sm, size_t row,
       unsigned cover);
 
@@ -1695,7 +1737,44 @@ static int simple_entry_action(void *userdata, menu_entry_t *entry,
       }
    }
    /* Systems' grid: up and down a row of cards, left and right across */
-   if (sm && sm->systems && i >= sm->card_from && i < sm->card_end)
+   if (     sm && sm->setup
+         && (action == MENU_ACTION_UP || action == MENU_ACTION_DOWN
+            || action == MENU_ACTION_OK || action == MENU_ACTION_SELECT))
+   {
+      float top, h;
+      float view_t = simple_view_top(sm);
+      float bottom = simple_rows_bottom(sm, sm->dims);
+      float step   = (bottom - view_t) * 0.5f;
+      simple_entry_rect(sm, i, &top, &h);
+      /* A page too long for its rows to show scrolls to them, and from
+       * the first back up to its top */
+      if (action != MENU_ACTION_UP && top >= bottom - h * 0.5f)
+      {
+         float by      = top + h - bottom;
+         sm->scroll_y += (action != MENU_ACTION_DOWN || by < step)
+            ? by : step;
+         return 0;
+      }
+      if (     action == MENU_ACTION_UP && sm->scroll_y > 0.5f
+            && (!i || simple_is_card(sm, i)))
+      {
+         sm->scroll_y -= step;
+         if (sm->scroll_y < 0.0f)
+            sm->scroll_y = 0.0f;
+         return 0;
+      }
+      if (     simple_is_card(sm, i)
+            && (action == MENU_ACTION_UP || action == MENU_ACTION_DOWN))
+      {
+         if (     action == MENU_ACTION_DOWN
+               && sm->card_end < MENU_LIST_GET_SELECTION(
+                  menu_state_get_ptr()->entries.list, 0)->size)
+            menu_state_get_ptr()->selection_ptr = sm->card_end;
+         return 0;
+      }
+   }
+   if (     sm && (sm->systems || sm->setup)
+         && i >= sm->card_from && i < sm->card_end)
    {
       size_t col = (i - sm->card_from) % 2;
       size_t to  = i;
@@ -1929,6 +2008,12 @@ static float simple_games_off(const simple_handle_t *sm, size_t i,
    return y;
 }
 
+/* A question, a system's or a card's size next to a phone page's */
+static float simple_setup_k(const simple_handle_t *sm)
+{
+   return sm->gamepad ? 0.5f : 1.0f;
+}
+
 /* Systems' cards are smaller in gamepad mode's short box */
 static float simple_sys_k(const simple_handle_t *sm)
 {
@@ -1937,7 +2022,8 @@ static float simple_sys_k(const simple_handle_t *sm)
 
 static bool simple_is_card(const simple_handle_t *sm, size_t i)
 {
-   return sm->systems && i >= sm->card_from && i < sm->card_end;
+   return (sm->systems || sm->setup)
+      && i >= sm->card_from && i < sm->card_end;
 }
 
 /* How far Systems row @i is below the first: rows, then the grid's
@@ -1993,8 +2079,6 @@ static float simple_shelf_clamp(const simple_handle_t *sm, int k, float v)
    return v < 0.0f ? 0.0f : (v > max ? max : v);
 }
 
-static void simple_entry_rect(const simple_handle_t *sm, size_t i,
-      float *top, float *h);
 
 /* A touch on a shelf's covers: across, it scrolls them, and a flick
  * carries on; down, the page scrolls as ever */
@@ -2149,6 +2233,16 @@ static void simple_entry_rect(const simple_handle_t *sm, size_t i,
          ? SIMPLE_SYS_H * simple_sys_k(sm) * s : m->list_row * s;
       return;
    }
+   if (sm->setup)
+   {
+      bool card = simple_is_card(sm, i);
+      *top = m->list_top * s - sm->scroll_y + (card ? sm->setup_cards_y
+            : sm->setup_rows_y + (float)(i - sm->card_end) * m->list_row
+            * s);
+      *h   = card ? SIMPLE_SETUP_CARD_H * simple_setup_k(sm) * s
+         : m->list_row * s;
+      return;
+   }
    *top = (m->list_top + (float)i * m->list_row) * s - sm->scroll_y
       + sm->desc_h;
    *h   = m->list_row * s;
@@ -2197,6 +2291,8 @@ static void simple_scroll(simple_handle_t *sm, const file_list_t *list,
          + (sm->more_idx < size ? simple_more_gap(sm) : 0.0f);
    /* Room at the end, clear of the messages at the bottom */
    extent += SIMPLE_END_ROWS * sm->m->list_row * s;
+   if (sm->setup)
+      extent = sm->setup_end;
    max     = extent - (bottom - view_t);
    if (max < 0.0f)
       max = 0.0f;
@@ -2300,6 +2396,8 @@ static void simple_scroll(simple_handle_t *sm, const file_list_t *list,
    sm->first = sm->scroll_y > 0.0f
       ? (size_t)(sm->scroll_y / (sm->m->list_row * s)) : 0;
    /* Gaps, headings and an open slider put rows lower than that */
+   if (sm->setup)
+      sm->first = 0;
    while (sm->first > 0)
    {
       simple_entry_rect(sm, sm->first - 1, &top, &h);
@@ -2525,6 +2623,8 @@ static void simple_covers_reset(simple_handle_t *sm)
 {
    unsigned k, c;
    gfx_thumbnail_reset(&sm->detail_art);
+   for (k = 0; k < ARRAY_SIZE(sm->setup_art); k++)
+      gfx_thumbnail_reset(&sm->setup_art[k]);
    for (k = 0; k < SIMPLE_SHELVES; k++)
       for (c = 0; c < SIMPLE_SHELF_COVERS; c++)
          gfx_thumbnail_reset(&sm->covers[k][c].thumb);
@@ -3563,6 +3663,10 @@ static void simple_set_page(simple_handle_t *sm, bool simple_layout)
          MENU_ENUM_LABEL_ADD_CONTENT_LIST_STR);
    sm->cores     = simple_layout && string_is_equal(label,
          MENU_ENUM_LABEL_DEFERRED_CORE_UPDATER_LIST_STR);
+   sm->all_ui    = simple_layout && string_is_equal(label, msg_hash_to_str(
+            MENU_ENUM_LABEL_DEFERRED_USER_INTERFACE_SETTINGS_LIST));
+   sm->setup     = simple_layout && string_is_equal(label,
+         MENU_ENUM_LABEL_DEFERRED_SIMPLE_SETUP_LIST_STR);
    if (sm->add_page || sm->cores)
       sm->full   = false;
    if (!simple_layout || sm->is_home)
@@ -3714,11 +3818,11 @@ static void simple_find_heads(simple_handle_t *sm, const file_list_t *list)
       { MENU_ENUM_LABEL_MENU_ENABLE_KIOSK_MODE,
          MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_GENERAL },
       { MENU_ENUM_LABEL_MENU_LAYOUT,
-         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_APPEARANCE },
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_FORMAT },
       { MENU_ENUM_LABEL_MENU_SIMPLE_COLOR,
          MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_APPEARANCE },
       { MENU_ENUM_LABEL_MENU_SIMPLE_GAMEPAD_MODE,
-         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_APPEARANCE }
+         MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_FORMAT }
    };
 
    sm->heads    = 0;
@@ -3743,6 +3847,20 @@ static void simple_find_heads(simple_handle_t *sm, const file_list_t *list)
       sm->heads        = 1;
       sm->head_row[0]  = 1;
       sm->head_name[0] = MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_OTHER_OPTIONS;
+      return;
+   }
+   if (sm->all_ui && list)
+   {
+      /* The Simple menu's own, last in RetroArch's list */
+      for (i = 0; i < list->size; i++)
+         if (string_is_equal(list->list[i].label,
+                  MENU_ENUM_LABEL_MENU_LAYOUT_STR))
+         {
+            sm->heads        = 1;
+            sm->head_row[0]  = i;
+            sm->head_name[0] = MENU_ENUM_LABEL_VALUE_SIMPLE_HEAD_FORMAT;
+            break;
+         }
       return;
    }
    if (!sm->headed || !list)
@@ -3884,6 +4002,103 @@ static void simple_cycle(simple_handle_t *sm, bool opened)
    }
 }
 
+/* Lays out Quick Setup's page: what is over its rows starts at the top,
+ * the rows are at the bottom of the window, or after it if it is long.
+ * The page opens at its top. */
+static void simple_setup_layout(simple_handle_t *sm, const file_list_t *list,
+      size_t selection, float bottom, bool opened)
+{
+   unsigned c;
+   float end;
+   char text[640];
+   char part[320];
+   const char *p;
+   unsigned lines;
+   float s                         = sm->scale;
+   float g                         = simple_shelf_k(sm) * s;
+   float w                         = sm->box_w - 2.0f * SIMPLE_GUTTER * s;
+   float view                      = bottom - sm->m->list_top * s;
+   float card_h                    = SIMPLE_SETUP_CARD_H
+      * simple_setup_k(sm) * s;
+   settings_t *settings            = config_get_ptr();
+   const menu_simple_setup_t *page = menu_cbs_simple_setup_get();
+   static const char *const art[]  = { "card_touch.png",
+      "card_controller.png" };
+
+   opened         = opened || page->step != sm->setup_page.step
+      || !string_is_equal(page->title, sm->setup_page.title);
+   sm->setup_page = *page;
+   sm->card_from  = 0;
+   sm->card_end   = page->cards ? MIN(list->size, 2) : 0;
+
+   lines = simple_wrap(sm, SIMPLE_FONT_TITLE, page->title, w,
+         sm->setup_title, sizeof(sm->setup_title));
+   end   = SIMPLE_SETUP_TOP * s + (float)lines
+      * sm->m->font[SIMPLE_FONT_TITLE] * SIMPLE_SETUP_LINE * s;
+
+   sm->setup_copy[0] = '\0';
+   sm->setup_copy_y  = end + SIMPLE_SETUP_GAP * g;
+   for (p = page->copy; *p; )
+   {
+      size_t n = strcspn(p, "\n");
+      strlcpy(part, p, MIN(n + 1, sizeof(part)));
+      end  += SIMPLE_SETUP_GAP * g;
+      if (p != page->copy)
+         strlcat(sm->setup_copy, "\n\n", sizeof(sm->setup_copy));
+      lines = simple_wrap(sm, SIMPLE_FONT_BODY, part, w, text,
+            sizeof(text));
+      strlcat(sm->setup_copy, text, sizeof(sm->setup_copy));
+      end  += (float)lines * SIMPLE_SETUP_COPY * s;
+      p    += n;
+      if (*p)
+         p++;
+   }
+
+   sm->setup_info_y = end + SIMPLE_SETUP_ABOVE * g;
+   if (page->lines)
+      end = sm->setup_info_y + (float)page->lines
+         * sm->m->font[SIMPLE_FONT_FULL] * SIMPLE_SETUP_INFO * s;
+
+   {
+      float rows_h = (float)(list->size - sm->card_end) * sm->m->list_row
+         * s;
+      float below  = sm->gamepad ? 0.0f : SIMPLE_SETUP_BELOW * s;
+      float gap    = SIMPLE_SETUP_ABOVE * g;
+      float need   = gap + (sm->card_end ? card_h + gap : 0.0f);
+      sm->setup_rows_y = view - rows_h - below;
+      if (sm->setup_rows_y < end + need)
+         sm->setup_rows_y = end + need;
+      /* Midway between the copy and the rows */
+      sm->setup_cards_y = end + (sm->setup_rows_y - end - card_h) * 0.5f;
+      sm->setup_end     = sm->setup_rows_y + rows_h + below;
+   }
+
+   if (opened)
+   {
+      sm->last_list      = list;
+      sm->last_selection = selection;
+      sm->scroll_y       = 0.0f;
+      sm->open_idx       = (size_t)-1;
+      sm->dragging       = false;
+      sm->bouncing       = false;
+   }
+
+   for (c = 0; page->cards && c < ARRAY_SIZE(art); c++)
+   {
+      char dir[DIR_MAX_LENGTH];
+      char path[PATH_MAX_LENGTH];
+      gfx_thumbnail_reset_if_orphaned(&sm->setup_art[c]);
+      if (retro_atomic_load_acquire_int(&sm->setup_art[c].status)
+            != GFX_THUMBNAIL_STATUS_UNKNOWN)
+         continue;
+      fill_pathname_join_special(dir, settings->paths.directory_assets,
+            "simple", sizeof(dir));
+      fill_pathname_join_special(path, dir, art[c], sizeof(path));
+      gfx_thumbnail_request_file(path, &sm->setup_art[c],
+            settings->uints.gfx_thumbnail_upscale_threshold);
+   }
+}
+
 static void simple_render(void *data, unsigned dims, bool is_idle)
 {
    size_t i;
@@ -3904,24 +4119,49 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
    bool was_detail;
    bool was_playing;
    bool was_cores;
+   bool was_setup;
    bool paused;
    size_t depth;
 
    if (!sm)
       return;
 
-   /* Quick Setup opens by itself once, when the layout is Simple at Home
-    * with no game, until it has been done or skipped */
+   /* The other layout has other pages: on to its first */
+   if (sm->layout != settings->uints.menu_layout + 1)
+   {
+      if (sm->layout && menu_list
+            && MENU_LIST_GET_STACK_SIZE(menu_list, 0) > 1)
+      {
+         menu_entries_flush_stack(MENU_ENUM_LABEL_MAIN_MENU_STR, 0);
+         menu_st->selection_ptr = 0;
+         menu_st->flags        |= MENU_ST_FLAG_PREVENT_POPULATE
+                                | MENU_ST_FLAG_ENTRIES_NEED_REFRESH;
+      }
+      sm->layout = settings->uints.menu_layout + 1;
+   }
+
+   /* Quick Setup opens by itself once, the first time the layout is
+    * Simple at Home with no game; then it is in Help. A message, as on
+    * a first start, is let go first: closing it closes a page too. */
    menu_cbs_simple_setup_poll();
+   if (     settings->uints.menu_layout != MENU_LAYOUT_SIMPLE
+         || sm->card_on || sm->msg_seen || menu_st->dialog_st.confirm_cmd
+         || menu_st->dialog_st.pending_push)
+      sm->setup_wait = 10;
+   else if (sm->setup_wait)
+      sm->setup_wait--;
    if (settings->uints.menu_layout != MENU_LAYOUT_SIMPLE)
       sm->setup_seen = false;
-   else if (!sm->setup_seen && menu_list)
+   else if (!sm->setup_seen && !sm->setup_wait && menu_list)
    {
       sm->setup_seen = true;
       if (     !settings->bools.menu_simple_setup_done
             && !(runloop_get_flags() & RUNLOOP_FLAG_CORE_RUNNING)
             && MENU_LIST_GET_STACK_SIZE(menu_list, 0) == 1)
+      {
          menu_cbs_simple_setup_open();
+         menu_cbs_simple_setup_seen();
+      }
    }
 
    if (dims != sm->dims || gamepad != sm->gamepad)
@@ -3951,6 +4191,7 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
    was_detail   = sm->detail;
    was_playing  = sm->playing;
    was_cores    = sm->cores;
+   was_setup    = sm->setup;
    simple_set_page(sm, settings->uints.menu_layout == MENU_LAYOUT_SIMPLE);
    /* Systems' cards; the first takes focus when the page is opened, not
     * when it is come back to */
@@ -4154,6 +4395,8 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
                / (x1 - x0));
       sm->was_pressed = pressed;
    }
+   if (sm->setup && size)
+      simple_setup_layout(sm, list, selection, bottom, !was_setup);
    if (sm->is_home)
    {
       sm->first     = 0;
@@ -4249,6 +4492,12 @@ static size_t simple_crumb_parts(simple_handle_t *sm, bool *gap)
       if (i > 0 && i < first)
          continue;
       if (sm->detail && i + 1 == size && size > 1)
+         continue;
+      /* Quick Setup's steps are one place */
+      if (     i + 1 < size
+            && string_is_equal(item->label,
+               MENU_ENUM_LABEL_DEFERRED_SIMPLE_SETUP_LIST_STR)
+            && string_is_equal(stack->list[i + 1].label, item->label))
          continue;
       title[0] = '\0';
       if (i == 0 && simple_layout)
@@ -4443,6 +4692,63 @@ static void simple_draw_crumb_moving(simple_handle_t *sm, unsigned dims,
             y, dims, simple_fade(color, f), TEXT_ALIGN_LEFT);
 }
 
+/* Lines of @text from @y, each @line_h; an empty one is @gap */
+static void simple_draw_lines(simple_handle_t *sm, enum simple_font fi,
+      const char *p, float y, float line_h, float gap, unsigned dims,
+      uint32_t color)
+{
+   char line[256];
+   while (*p)
+   {
+      size_t n = strcspn(p, "\n");
+      if (n)
+      {
+         strlcpy(line, p, MIN(n + 1, sizeof(line)));
+         simple_text(sm, fi, line, SIMPLE_GUTTER * sm->scale,
+               y + line_h * 0.5f, dims, color, TEXT_ALIGN_LEFT);
+      }
+      y += n ? line_h : gap;
+      p += n;
+      if (*p)
+         p++;
+   }
+}
+
+/* Quick Setup's page, but for its rows and cards */
+static void simple_draw_setup(simple_handle_t *sm, unsigned dims)
+{
+   unsigned i;
+   float s      = sm->scale;
+   float x      = SIMPLE_GUTTER * s;
+   float room   = sm->box_w - 2.0f * x;
+   float y0     = sm->m->list_top * s - sm->scroll_y;
+   float line_h = sm->m->font[SIMPLE_FONT_FULL] * SIMPLE_SETUP_INFO * s;
+
+   simple_draw_lines(sm, SIMPLE_FONT_TITLE, sm->setup_title,
+         y0 + SIMPLE_SETUP_TOP * s, sm->m->font[SIMPLE_FONT_TITLE]
+         * SIMPLE_SETUP_LINE * s, 0.0f, dims, SIMPLE_COL_FG);
+   simple_draw_lines(sm, SIMPLE_FONT_BODY, sm->setup_copy,
+         y0 + sm->setup_copy_y, SIMPLE_SETUP_COPY * s,
+         SIMPLE_SETUP_GAP * simple_shelf_k(sm) * s, dims,
+         SIMPLE_COL_MUTED);
+   for (i = 0; i < sm->setup_page.lines; i++)
+   {
+      char note[64];
+      char fitted[64];
+      float y = y0 + sm->setup_info_y + ((float)i + 0.5f) * line_h;
+      if (y < 0.0f || y > (float)VIDEO_SCALE_H(dims))
+         continue;
+      simple_upper(note, sm->setup_page.line[i][1], sizeof(note));
+      simple_note(sm, note, x + room, y, dims, SIMPLE_COL_MUTED,
+            TEXT_ALIGN_RIGHT);
+      simple_fit(sm, SIMPLE_FONT_FULL, sm->setup_page.line[i][0],
+            room - simple_note_width(sm, note) - 16.0f * s, fitted,
+            sizeof(fitted));
+      simple_text(sm, SIMPLE_FONT_FULL, fitted, x, y, dims, SIMPLE_COL_FG,
+            TEXT_ALIGN_LEFT);
+   }
+}
+
 static void simple_draw_header(simple_handle_t *sm, unsigned dims)
 {
    char crumb[SIMPLE_CRUMB_LEN];
@@ -4482,6 +4788,14 @@ static void simple_draw_header(simple_handle_t *sm, unsigned dims)
       else
          snprintf(count, sizeof(count), "%u GAME%s", n, n == 1 ? "" : "S");
       simple_note(sm, count, w - x, y, dims, SIMPLE_COL_DIM,
+            TEXT_ALIGN_RIGHT);
+      return;
+   }
+   if (sm->setup)
+   {
+      char step[16];
+      snprintf(step, sizeof(step), "%u OF 4", sm->setup_page.step);
+      simple_note(sm, step, w - x, y, dims, SIMPLE_COL_DIM,
             TEXT_ALIGN_RIGHT);
       return;
    }
@@ -5226,6 +5540,55 @@ static void simple_draw_card_sys(simple_handle_t *sm, gfx_display_t *p_disp,
    }
 }
 
+/* A menu layout to choose in Quick Setup, with its Home */
+static void simple_draw_card_setup(simple_handle_t *sm,
+      gfx_display_t *p_disp, void *userdata, unsigned dims, size_t i,
+      float top, float h, const char *word, bool selected)
+{
+   char fitted[NAME_MAX_LENGTH];
+   float cx, cw, pw, ph;
+   float s    = sm->scale;
+   float k    = simple_setup_k(sm);
+   float pad  = SIMPLE_SETUP_PAD * k * s;
+   float art  = SIMPLE_SETUP_ART_H * k * s;
+   float r    = SIMPLE_R_CARD * k;
+   float ring = (float)(int)(2.0f * s + 0.5f);
+
+   /* Whole pixels, so that quads and corners meet */
+   simple_card_x(sm, i, &cx, &cw);
+   cx  = (float)(int)(cx + 0.5f);
+   cw  = (float)(int)(cw + 0.5f);
+   top = (float)(int)(top + (top < 0.0f ? -0.5f : 0.5f));
+   h   = (float)(int)(h + 0.5f);
+   if (selected)
+      simple_quad(sm, p_disp, userdata, dims, cx - ring, top - ring,
+            cw + 2.0f * ring, h + 2.0f * ring, sm->accent);
+   simple_quad(sm, p_disp, userdata, dims, cx, top, cw, h, SIMPLE_COL_TILE);
+   simple_round(sm, p_disp, userdata, dims, cx, top, cw, h, r,
+         selected ? sm->accent : SIMPLE_COL_BG);
+   /* The highlight, rounded as the card is */
+   if (selected)
+      simple_round(sm, p_disp, userdata, dims, cx - ring, top - ring,
+            cw + 2.0f * ring, h + 2.0f * ring, r + 2.0f, SIMPLE_COL_BG);
+
+   simple_quad(sm, p_disp, userdata, dims, cx + pad, top + pad,
+         cw - 2.0f * pad, art, SIMPLE_COL_PHONE);
+   pw = SIMPLE_SETUP_PHONE_W * k * s;
+   ph = pw * 1000.0f / 552.0f;
+   if (ph > art)
+      ph = art;
+   simple_cover_draw(sm, p_disp, userdata, dims,
+         SIMPLE_SHELVES + 1 + SIMPLE_FAN, (unsigned)i,
+         cx + (cw - pw) * 0.5f, top + pad, pw, ph);
+   simple_round(sm, p_disp, userdata, dims, cx + pad, top + pad,
+         cw - 2.0f * pad, art, SIMPLE_R_COVER * k, SIMPLE_COL_TILE);
+   simple_fit(sm, SIMPLE_FONT_FULL, word, cw - 2.0f * pad, fitted,
+         sizeof(fitted));
+   simple_text(sm, SIMPLE_FONT_FULL, fitted, cx + pad,
+         top + SIMPLE_SETUP_NAME * k * s, dims, SIMPLE_COL_FG,
+         TEXT_ALIGN_LEFT);
+}
+
 /* The shelf cover under a tap, as its shelf's row and its game */
 static bool simple_cover_at(const simple_handle_t *sm, float px, float py,
       size_t *row, unsigned *cover)
@@ -5309,6 +5672,9 @@ static void simple_draw_rows(simple_handle_t *sm, gfx_display_t *p_disp,
       ? SIMPLE_FONT_HOME
       : (sm->full ? SIMPLE_FONT_FULL : SIMPLE_FONT_WORD);
 
+   if (sm->setup)
+      simple_draw_setup(sm, dims);
+
    for (i = sm->first; i < list->size; i++)
    {
       const char *word;
@@ -5359,6 +5725,12 @@ static void simple_draw_rows(simple_handle_t *sm, gfx_display_t *p_disp,
          simple_draw_start(sm, p_disp, userdata, dims, top, word, selected);
          continue;
       }
+      if (simple_is_card(sm, i) && sm->setup)
+      {
+         simple_draw_card_setup(sm, p_disp, userdata, dims, i, top, h,
+               word, selected);
+         continue;
+      }
       if (simple_is_card(sm, i))
       {
          simple_draw_card_sys(sm, p_disp, userdata, dims, i, top, h, word,
@@ -5375,8 +5747,10 @@ static void simple_draw_rows(simple_handle_t *sm, gfx_display_t *p_disp,
          float mark_y = sm->has_continue && i == 0
             ? (sm->m->cont_label_y - 8.0f) * s
             : centre - mark_h * 0.5f;
-         simple_bar(sm, p_disp, userdata, dims, mark_y + mark_h * 0.5f,
-               mark_h);
+         /* No sliver of it for a setup row still to be scrolled to */
+         if (!sm->setup || centre < simple_rows_bottom(sm, dims))
+            simple_bar(sm, p_disp, userdata, dims, mark_y + mark_h * 0.5f,
+                  mark_h);
       }
 
       if (sm->has_continue && i == 0)
@@ -5390,7 +5764,7 @@ static void simple_draw_rows(simple_handle_t *sm, gfx_display_t *p_disp,
       if (     !more && i > 0 && !head && i != sm->sub_from
             && !simple_is_block(sm, i)
             /* The first row after a grid or shelves starts a list */
-            && !(sm->systems && i == sm->card_end)
+            && !((sm->systems || sm->setup) && i == sm->card_end)
             && !simple_is_block(sm, i - 1)
             && (sm->is_home || top > view_t + 4.0f * s))
          simple_quad(sm, p_disp, userdata, dims, x, top, w - 2.0f * x, line,
@@ -5847,7 +6221,8 @@ static void simple_frame(void *data, video_frame_info_t *video_info)
          simple_quad(sm, p_disp, userdata, dims, 0.0f, 0.0f, w, view_t,
                SIMPLE_COL_BG);
       /* Games' and Systems' titles stand on their own, with no lines */
-      if (!sm->games && !sm->systems && !sm->detail && !sm->playing)
+      if (     !sm->games && !sm->systems && !sm->detail && !sm->playing
+            && !sm->setup)
          simple_quad(sm, p_disp, userdata, dims, x,
                sm->m->list_top * sm->scale, w - 2.0f * x, line,
                SIMPLE_COL_LINE);

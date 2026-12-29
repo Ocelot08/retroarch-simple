@@ -2,7 +2,7 @@
 
 # RetroArch Simple
 
-**RetroArch, made simple for your phone.**
+**RetroArch, a bit more simple.**
 
 RetroArch Simple is a version of
 [RetroArch](https://github.com/libretro/RetroArch) for Android phones. It has

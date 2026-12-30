@@ -9,7 +9,7 @@ RetroArch Simple is a version of
 the same emulators underneath, with a guided setup, a cleaner menu and touch
 controls you can arrange yourself.
 
-**[Watch the two-minute demo](#see-it-in-use)**, or [download the app](https://github.com/Ocelot08/retroarch-simple/releases/latest).
+**[Watch the two-minute demo](#see-it-in-use)** or [download the app](https://github.com/Ocelot08/retroarch-simple/releases/latest).
 
 https://github.com/user-attachments/assets/0a1aa0b4-a124-46be-9b94-c8d4189b375e
 

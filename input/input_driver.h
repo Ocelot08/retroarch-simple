@@ -2554,6 +2554,9 @@ void input_overlay_layout_profile_import_ask(const char *path);
 void input_overlay_layout_profile_import_asked(void);
 struct string_list *input_overlay_layout_profile_list(bool builtin);
 size_t input_overlay_layout_profile_current(char *s, size_t len);
+/* How many the list has; counted again with @again, or once one is
+ * saved, imported or deleted */
+unsigned input_overlay_layout_profile_count(bool again);
 
 /* Whether @path is a layout profile's, a gamepad (overlays/gamepads/custom) */
 bool input_overlay_is_profile(const char *path);

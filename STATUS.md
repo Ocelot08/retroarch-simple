@@ -42,9 +42,16 @@ from it was not tried.
 - **Progress messages** are see-through in Simple's menu, so the rows behind
   them can be read. In a game, and in the other menus, they are as before.
 
-Quick Setup's steps and the D-pad's areas were checked on the Mac. Not yet
-seen on a phone: the see-through messages, and box art downloading from Quick
-Setup.
+- **Touch Layout** names the gamepad in use beside Edit Layout, in the
+  highlight, and how many there are beside Load Gamepad.
+- **Home's header**: with a game to continue or one paused, a tap anywhere on
+  its picture opens it, from under the top line down.
+- Loading a gamepad whose file is gone no longer copies a path onto itself,
+  which stopped the Mac build.
+
+Quick Setup's steps, the D-pad's areas, Touch Layout's texts and the header's
+tap area were checked on the Mac. Not yet seen on a phone: those texts, the
+see-through messages, and box art downloading from Quick Setup.
 
 ## Done on the night of 28 to 29 Dec
 

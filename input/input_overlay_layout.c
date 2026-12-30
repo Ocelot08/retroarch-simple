@@ -329,6 +329,8 @@ static const char *input_overlay_profile_for(const char *pack);
 static int input_overlay_builtin_profile_find(const char *name);
 static void input_overlay_profile_file(char *s, size_t len, const char *name);
 static void input_overlay_profiles_ensure(void);
+/* The gamepads have changed since they were counted */
+static bool input_overlay_profiles_changed;
 static bool input_overlay_builtin_profile_reset(unsigned i);
 static bool input_overlay_builtin_pack(unsigned i, char *s, size_t len);
 
@@ -3055,8 +3057,11 @@ static bool input_overlay_profile_make(const char *out, const char *pack,
 
    input_overlay_profile_normalize(conf);
    if ((ret = config_file_write(conf, out, true)))
+   {
+      input_overlay_profiles_changed = true;
       RARCH_LOG("[Overlay] Made layout profile \"%s\" from \"%s\".\n",
             out, pack);
+   }
    config_file_free(conf);
    return ret;
 }
@@ -3311,6 +3316,7 @@ bool input_overlay_layout_profile_save(const char *name)
 
    if (!ol || input_overlay_builtin_profile_find(name) >= 0)
       return false;
+   input_overlay_profiles_changed = true;
    input_overlay_profile_file(path, sizeof(path), name);
    if (!*path)
       return false;
@@ -3352,8 +3358,11 @@ bool input_overlay_layout_profile_load(const char *name)
    input_overlay_profiles_ensure();
    input_overlay_profile_file(profile, sizeof(profile), name);
    if (!path_is_valid(profile))
-      strlcpy(profile, input_overlay_profile_renamed(profile),
-            sizeof(profile));
+   {
+      const char *renamed = input_overlay_profile_renamed(profile);
+      if (renamed != profile)
+         strlcpy(profile, renamed, sizeof(profile));
+   }
    if (!*profile || !path_is_valid(profile))
       return false;
 
@@ -3470,6 +3479,7 @@ void input_overlay_layout_profile_import_asked(void)
 
    if (!*input_overlay_profile_import)
       return;
+   input_overlay_profiles_changed = true;
    strlcpy(name, path_basename(input_overlay_profile_import), sizeof(name));
    path_remove_extension(name);
    input_overlay_profiles_ensure();
@@ -3580,6 +3590,7 @@ bool input_overlay_layout_profile_delete(const char *name)
    if (     !*path || !path_is_valid(path)
          || filestream_delete(path) != 0)
       return false;
+   input_overlay_profiles_changed = true;
    if (ol && ol->path && string_is_equal(ol->path, path))
    {
       input_overlay_edit_finish(input_driver_st.overlay_ptr, false);
@@ -3970,6 +3981,19 @@ struct string_list *input_overlay_layout_profile_list(bool builtin)
       string_list_free(files);
    }
    return names;
+}
+
+unsigned input_overlay_layout_profile_count(bool again)
+{
+   static unsigned count = 0;
+   if (again || input_overlay_profiles_changed)
+   {
+      struct string_list *names      = input_overlay_layout_profile_list(true);
+      count                          = names ? (unsigned)names->size : 0;
+      input_overlay_profiles_changed = false;
+      string_list_free(names);
+   }
+   return count;
 }
 
 /* Puts built-in profile @i back as its overlay makes it */

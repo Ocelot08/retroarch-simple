@@ -391,6 +391,9 @@ typedef struct simple_handle
    bool games_empty;                /* no games: Auto-scan leads */
    bool add_page;                   /* Add Folder's own page */
    bool cores;                      /* the Cores page or a system's */
+   bool touch_page;                 /* Touch Layout */
+   unsigned pads;                   /* gamepads there are */
+   char pad_name[64];               /* the one shown */
    size_t cores_seen;               /* installed when it was last drawn */
    unsigned start_lines;            /* of copy under the leading row */
    /* Quick Setup's page, laid out on the main thread; its places are
@@ -2262,8 +2265,10 @@ static void simple_entry_rect(const simple_handle_t *sm, size_t i,
    {
       if (i == 0)
       {
-         *top = (m->cont_label_y - 14.0f) * s;
-         *h   = (m->cont_bottom - m->cont_label_y + 14.0f) * s;
+         /* The art is the row's too, up to the top line */
+         float from = MIN(m->list_top, m->cont_label_y - 14.0f);
+         *top       = from * s;
+         *h         = (m->cont_bottom - from) * s;
       }
       else
       {
@@ -3779,6 +3784,8 @@ static void simple_set_page(simple_handle_t *sm, bool simple_layout)
          MENU_ENUM_LABEL_ADD_CONTENT_LIST_STR);
    sm->cores     = simple_layout && string_is_equal(label,
          MENU_ENUM_LABEL_DEFERRED_CORE_UPDATER_LIST_STR);
+   sm->touch_page = simple_layout && string_is_equal(label, msg_hash_to_str(
+            MENU_ENUM_LABEL_DEFERRED_OVERLAY_TOUCH_LAYOUT_LIST));
    sm->all       = SIMPLE_ALL_NONE;
    if (simple_layout)
    {
@@ -4561,6 +4568,7 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
    bool was_playing;
    bool was_cores;
    bool was_setup;
+   bool was_touch;
    bool paused;
    size_t depth;
 
@@ -4633,6 +4641,7 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
    was_playing  = sm->playing;
    was_cores    = sm->cores;
    was_setup    = sm->setup;
+   was_touch    = sm->touch_page;
    simple_set_page(sm, settings->uints.menu_layout == MENU_LAYOUT_SIMPLE);
    /* Systems' cards; the first takes focus when the page is opened, not
     * when it is come back to */
@@ -4673,6 +4682,15 @@ static void simple_render(void *data, unsigned dims, bool is_idle)
       simple_games_find(sm);
    if (sm->games)
       simple_games_count_step(sm);
+#ifdef HAVE_OVERLAY
+   if (sm->touch_page)
+   {
+      /* The gamepad loads in the background */
+      input_overlay_layout_profile_current(sm->pad_name,
+            sizeof(sm->pad_name));
+      sm->pads   = input_overlay_layout_profile_count(!was_touch);
+   }
+#endif
    sm->art_off   = !settings->uints.gfx_thumbnails;
    /* A list of games, of any playlist: rows with covers, in large type */
    sm->game_list = settings->uints.menu_layout == MENU_LAYOUT_SIMPLE
@@ -6102,6 +6120,23 @@ static bool simple_cores_note(const file_list_t *list, size_t i,
    return true;
 }
 
+/* A Touch Layout row's note: the gamepad shown, in the highlight (true),
+ * and how many there are */
+static bool simple_touch_note(const simple_handle_t *sm, const char *label,
+      char *s, size_t len)
+{
+   s[0] = '\0';
+   if (string_is_equal(label, MENU_ENUM_LABEL_OVERLAY_EDIT_LAYOUT_STR))
+   {
+      simple_upper(s, sm->pad_name, len);
+      return true;
+   }
+   if (     sm->pads && string_is_equal(label,
+            MENU_ENUM_LABEL_OVERLAY_LAYOUT_PROFILE_LOAD_STR))
+      snprintf(s, len, "%u GAMEPAD%s", sm->pads, sm->pads == 1 ? "" : "S");
+   return false;
+}
+
 static void simple_draw_rows(simple_handle_t *sm, gfx_display_t *p_disp,
       void *userdata, unsigned dims, file_list_t *list, size_t selection)
 {
@@ -6237,6 +6272,9 @@ static void simple_draw_rows(simple_handle_t *sm, gfx_display_t *p_disp,
                sizeof(note));
       else if (entry->value[0] && !string_is_equal(entry->value, "..."))
          simple_upper(note, simple_option_word(entry->value), sizeof(note));
+      else if (sm->touch_page)
+         strong = simple_touch_note(sm, list->list[i].label, note,
+               sizeof(note));
       else
          simple_settings_note(sm, list->list[i].label, note,
                sizeof(note), &note_alpha);

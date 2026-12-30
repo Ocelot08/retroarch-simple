@@ -33818,6 +33818,14 @@ MSG_HASH(
    "Got it"
    )
 MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ART,
+   "Gimme that art"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_NO_ART,
+   "No, keep it clean"
+   )
+MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_DONE,
    "Go to menu"
    )
@@ -33842,7 +33850,15 @@ MSG_HASH(
    "Choose a folder and allow access. Your games are found and sorted by system. Missing any? Go to Games > Add Folder."
    )
 MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_SCAN,
+   "Scanning folders..."
+   )
+MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_CORES,
+   "Download your cores"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_HAVE,
    "Cores for your games"
    )
 MSG_HASH(
@@ -33884,6 +33900,14 @@ MSG_HASH(
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_REST_ONE,
    "Your other systems don't need one."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_ART,
+   "Do you want box art?"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_COPY_ART,
+   "You can rescan later as well."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_ASK_DONE,

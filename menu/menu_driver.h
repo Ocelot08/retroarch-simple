@@ -917,7 +917,7 @@ typedef struct
    char copy[320];                  /* a paragraph a line */
    char line[MENU_SIMPLE_SETUP_LINES][2][64]; /* a system, its core or file */
    unsigned lines;
-   unsigned step;                   /* of 4 */
+   unsigned step;                   /* of 5 */
    unsigned cores;                  /* to download */
    bool cards;                      /* the first two rows are */
    bool have;                       /* every system has its core */

@@ -5239,7 +5239,7 @@ static void simple_draw_header(simple_handle_t *sm, unsigned dims)
    if (sm->setup)
    {
       char step[16];
-      snprintf(step, sizeof(step), "%u OF 4", sm->setup_page.step);
+      snprintf(step, sizeof(step), "%u OF 5", sm->setup_page.step);
       simple_note(sm, step, w - x, y, dims, SIMPLE_COL_DIM,
             TEXT_ALIGN_RIGHT);
       return;

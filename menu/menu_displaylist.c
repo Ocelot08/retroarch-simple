@@ -10499,8 +10499,11 @@ static unsigned menu_displaylist_simple_setup(file_list_t *list,
       SETUP_ROW("3", BACK),
       SETUP_ROW("bios", BIOS),
       SETUP_ROW("bios", BACK),
-      SETUP_ROW("4", DONE),
-      SETUP_ROW("4", BACK)
+      SETUP_ROW("4", ART),
+      SETUP_ROW("4", NO_ART),
+      SETUP_ROW("4", BACK),
+      SETUP_ROW("5", DONE),
+      SETUP_ROW("5", BACK)
 #undef SETUP_ROW
    };
 

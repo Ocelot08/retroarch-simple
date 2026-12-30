@@ -2004,6 +2004,14 @@ MSG_HASH(
    "simple_setup_bios"
    )
 MSG_HASH(
+   MENU_ENUM_LABEL_SIMPLE_SETUP_ART,
+   "simple_setup_art"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_SIMPLE_SETUP_NO_ART,
+   "simple_setup_no_art"
+   )
+MSG_HASH(
    MENU_ENUM_LABEL_SIMPLE_SETUP_DONE,
    "simple_setup_done"
    )

@@ -9499,7 +9499,8 @@ static int action_ok_simple_keep(const char *path,
 #define SIMPLE_SETUP_FOLDER "2"
 #define SIMPLE_SETUP_CORES  "3"
 #define SIMPLE_SETUP_BIOS   "bios"
-#define SIMPLE_SETUP_DONE   "4"
+#define SIMPLE_SETUP_ART    "4"
+#define SIMPLE_SETUP_DONE   "5"
 #define SIMPLE_SETUP_SYSTEMS 256
 
 /* The suggested core for a system, by its database name, in the order
@@ -9652,6 +9653,12 @@ static const char *const simple_setup_bios[][3] = {
 static menu_simple_setup_t simple_setup;
 /* A scan begun by Quick Setup is running */
 static bool simple_setup_scanning;
+#if defined(HAVE_LIBRETRODB) && defined(HAVE_NETWORKING)
+/* Box art was asked for before the scan had ended */
+static bool simple_setup_art_due;
+static int action_ok_simple_box_art_all(const char *path,
+      const char *label, unsigned type, size_t idx, size_t entry_idx);
+#endif
 /* A scan has ended: its lists may be without a core */
 static bool simple_cores_due;
 
@@ -9733,6 +9740,13 @@ static void simple_setup_scanned(retro_task_t *task,
 {
    struct menu_state *menu_st = menu_state_get_ptr();
    simple_setup_scanning      = false;
+#ifdef HAVE_NETWORKING
+   if (simple_setup_art_due)
+   {
+      simple_setup_art_due    = false;
+      action_ok_simple_box_art_all(NULL, NULL, 0, 0, 0);
+   }
+#endif
    /* As after any scan: the new lists in the menu's tabs */
    if (menu_st->driver_ctx->environ_cb)
       menu_st->driver_ctx->environ_cb(MENU_ENVIRON_RESET_HORIZONTAL_LIST,
@@ -10229,6 +10243,7 @@ static void simple_setup_page_cores(const simple_setup_system_t *sys,
    core_updater_list_t *core_list = core_updater_list_get_cached();
    if (!core_list || !core_updater_list_size(core_list))
    {
+      strlcpy(page->title, SETUP_STR(ASK_SCAN), sizeof(page->title));
       strlcpy(page->copy, SETUP_STR(LISTING), sizeof(page->copy));
       return;
    }
@@ -10247,6 +10262,8 @@ static void simple_setup_page_cores(const simple_setup_system_t *sys,
       simple_setup_line(sys[i].db, note);
    }
    page->have = !page->lines;
+   if (page->lines)
+      strlcpy(page->title, SETUP_STR(ASK_CORES), sizeof(page->title));
    if (count == 1)
       strlcpy(page->copy, page->lines ? SETUP_STR(COPY_CORES_ONE)
             : SETUP_STR(COPY_HAVE_ONE), sizeof(page->copy));
@@ -10268,6 +10285,13 @@ const menu_simple_setup_t *menu_cbs_simple_setup_page(const char *step)
       page->step = 2;
       strlcpy(page->title, SETUP_STR(ASK_FOLDER), sizeof(page->title));
       strlcpy(page->copy, SETUP_STR(COPY_FOLDER), sizeof(page->copy));
+      return page;
+   }
+   if (string_is_equal(step, SIMPLE_SETUP_ART))
+   {
+      page->step = 4;
+      strlcpy(page->title, SETUP_STR(ASK_ART), sizeof(page->title));
+      strlcpy(page->copy, SETUP_STR(COPY_ART), sizeof(page->copy));
       return page;
    }
    if (     !string_is_equal(step, SIMPLE_SETUP_CORES)
@@ -10312,11 +10336,15 @@ const menu_simple_setup_t *menu_cbs_simple_setup_page(const char *step)
    else
    {
       bool done  = string_is_equal(step, SIMPLE_SETUP_DONE);
-      page->step = done ? 4 : 3;
+      page->step = done ? 5 : 3;
       strlcpy(page->title, done ? SETUP_STR(ASK_DONE)
-            : SETUP_STR(ASK_CORES), sizeof(page->title));
+            : SETUP_STR(ASK_HAVE), sizeof(page->title));
       if (simple_setup_scanning)
+      {
+         if (!done)
+            strlcpy(page->title, SETUP_STR(ASK_SCAN), sizeof(page->title));
          strlcpy(page->copy, SETUP_STR(WAIT), sizeof(page->copy));
+      }
       else if (!count)
       {
          if (!done)
@@ -10350,6 +10378,22 @@ const menu_simple_setup_t *menu_cbs_simple_setup_get(void)
    return &simple_setup;
 }
 
+/* On from the cores: box art, where there are games for it */
+static void simple_setup_art_next(void)
+{
+#ifdef HAVE_NETWORKING
+   unsigned count             = 0;
+   simple_setup_system_t *sys = simple_setup_find(&count);
+   free(sys);
+   if (count || simple_setup_scanning)
+   {
+      simple_setup_push(SIMPLE_SETUP_ART);
+      return;
+   }
+#endif
+   simple_setup_push(SIMPLE_SETUP_DONE);
+}
+
 /* On from the Cores page: with @download the cores are fetched, in the
  * background, and with a file missing its page is next */
 static void simple_setup_cores_next(bool download)
@@ -10373,7 +10417,10 @@ static void simple_setup_cores_next(bool download)
          bios = true;
    }
    free(sys);
-   simple_setup_push(bios ? SIMPLE_SETUP_BIOS : SIMPLE_SETUP_DONE);
+   if (bios)
+      simple_setup_push(SIMPLE_SETUP_BIOS);
+   else
+      simple_setup_art_next();
 }
 
 #ifdef HAVE_NETWORKING
@@ -10420,6 +10467,21 @@ static int action_ok_simple_setup(const char *path,
       simple_setup_cores_next(true);
    else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_LATER_STR))
       simple_setup_cores_next(false);
+   else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_BIOS_STR))
+      simple_setup_art_next();
+#ifdef HAVE_NETWORKING
+   else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_ART_STR))
+   {
+      generic_action_ok_command(CMD_EVENT_NETWORK_INIT);
+#ifdef HAVE_LIBRETRODB
+      if (simple_setup_scanning)
+         simple_setup_art_due = true;
+      else
+#endif
+         action_ok_simple_box_art_all(NULL, NULL, 0, 0, 0);
+      simple_setup_push(SIMPLE_SETUP_DONE);
+   }
+#endif
    else if (string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_BACK_STR))
       return action_cancel_pop_default(NULL, NULL, 0, 0);
    else if (   string_is_equal(label, MENU_ENUM_LABEL_SIMPLE_SETUP_SKIP_STR)
@@ -12009,6 +12071,8 @@ static int menu_cbs_init_bind_ok_compare_label(menu_file_list_cbs_t *cbs,
          {MENU_ENUM_LABEL_SIMPLE_SETUP_CORES, action_ok_simple_setup},
          {MENU_ENUM_LABEL_SIMPLE_SETUP_LATER, action_ok_simple_setup},
          {MENU_ENUM_LABEL_SIMPLE_SETUP_BIOS, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_ART, action_ok_simple_setup},
+         {MENU_ENUM_LABEL_SIMPLE_SETUP_NO_ART, action_ok_simple_setup},
          {MENU_ENUM_LABEL_SIMPLE_SETUP_DONE, action_ok_simple_setup},
          {MENU_ENUM_LABEL_SIMPLE_SETUP_BACK, action_ok_simple_setup},
 #ifdef HAVE_CONFIGFILE

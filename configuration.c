@@ -11145,6 +11145,7 @@ typedef struct
    settings_t *settings;
    input_config_binds_copy_t *binds;
    unsigned uints[CONFIG_COPY_OUTSIDE];
+   unsigned pads[MAX_USERS];    /* each player's chosen pad */
    bool bools[CONFIG_COPY_OUTSIDE];
 } config_copy_t;
 
@@ -11181,6 +11182,8 @@ static bool config_copy_take(config_copy_t *copy)
    }
    memcpy(copy->settings, config_st, sizeof(*copy->settings));
    input_config_binds_copy_take(copy->binds);
+   for (i = 0; i < MAX_USERS; i++)
+      copy->pads[i] = input_config_get_saved_joypad_index(i);
 
    size = tmp = SETTINGS_BOOL_COUNT_MAX;
    b0   = populate_settings_bool(copy->settings, &size);
@@ -11251,6 +11254,23 @@ static bool config_keep_skip(const char *ident)
        || string_starts_with(ident, "bundle_assets")
        || (     string_is_equal(ident, "video_driver")
              && video_driver_get_configured_ident());
+}
+
+/* A player's setting kept outside the lists: "input_device_pN" without
+ * @suffix, else "input_playerN_<suffix>". Counts it into @n if changed. */
+static void config_keep_player(config_file_t *conf, bool own, unsigned *n,
+      unsigned port, const char *suffix, unsigned was, unsigned now)
+{
+   char key[64];
+   if (was == now)
+      return;
+   (*n)++;
+   if (suffix)
+      snprintf(key, sizeof(key), "input_player%u_%s", port + 1, suffix);
+   else
+      snprintf(key, sizeof(key), "input_device_p%u", port + 1);
+   if (config_keep_key(conf, own, key))
+      config_set_int(conf, key, (int)now);
 }
 
 /* How many settings have changed since @copy. They are put into @conf,
@@ -11375,6 +11395,34 @@ static unsigned config_keep_write(const config_copy_t *copy,
                   && (p1[i].flags & CFG_BOOL_FLG_DEF_ENABLE)
                   ? "default" : p1[i].ptr);
       }
+
+   /* Which controller, mouse and keyboard each player uses. The pad is
+    * the one chosen, not a port a driver restart handed back. */
+   for (i = 0; i < MAX_USERS; i++)
+   {
+      config_keep_player(conf, own, &n, i, NULL,
+            was->uints.input_device[i], now->uints.input_device[i]);
+      config_keep_player(conf, own, &n, i, "mouse_index",
+            was->uints.input_mouse_index[i], now->uints.input_mouse_index[i]);
+      config_keep_player(conf, own, &n, i, "keyboard_index",
+            was->uints.input_keyboard_index[i],
+            now->uints.input_keyboard_index[i]);
+      config_keep_player(conf, own, &n, i, "aim_stick",
+            was->uints.input_aim_stick[i], now->uints.input_aim_stick[i]);
+      config_keep_player(conf, own, &n, i, "touchpad",
+            was->uints.input_touchpad[i], now->uints.input_touchpad[i]);
+      config_keep_player(conf, own, &n, i, "touchpad_left",
+            was->uints.input_touchpad_left[i],
+            now->uints.input_touchpad_left[i]);
+      config_keep_player(conf, own, &n, i, "touchpad_right",
+            was->uints.input_touchpad_right[i],
+            now->uints.input_touchpad_right[i]);
+      config_keep_player(conf, own, &n, i, "joypad_index",
+            copy->pads[i], input_config_get_saved_joypad_index(i));
+      config_keep_player(conf, own, &n, i, "device_reservation_type",
+            was->uints.input_device_reservation_type[i],
+            now->uints.input_device_reservation_type[i]);
+   }
 
    for (i = 0; i < MAX_USERS; i++)
       for (j = 0; j < RARCH_BIND_LIST_END; j++)

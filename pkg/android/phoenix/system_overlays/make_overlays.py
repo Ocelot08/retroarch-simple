@@ -314,10 +314,12 @@ class Page:
 
     def dpad(self, x, y, scale=1.0):
         dpad = cluster(True)[0]
+        # Upright, the menu button is by its top right corner
+        side = {} if self.wide or scale != 1.0 else {"reach_right": 1.3}
         self.add("dpad_area", x, y, "rect", 0.159259 * scale,
                  0.159259 * scale, reach_x=1.9 if scale == 1.0 else 1.3,
                  reach_y=1.6 if scale == 1.0 else 1.3, range_mod=1.4,
-                 range_mod_exclusive="true")
+                 range_mod_exclusive="true", **side)
         for action, dx, dy, w, h, picture in dpad:
             dx, dy = self.size(dx * LANDSCAPE * scale, dy * scale)
             self.add(action, x + dx, y + dy, "rect", w * LANDSCAPE * scale,

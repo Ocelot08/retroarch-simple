@@ -10343,7 +10343,8 @@ const menu_simple_setup_t *menu_cbs_simple_setup_page(const char *step)
       {
          if (!done)
             strlcpy(page->title, SETUP_STR(ASK_SCAN), sizeof(page->title));
-         strlcpy(page->copy, SETUP_STR(WAIT), sizeof(page->copy));
+         strlcpy(page->copy, done ? SETUP_STR(WAIT)
+               : SETUP_STR(LISTING), sizeof(page->copy));
       }
       else if (!count)
       {

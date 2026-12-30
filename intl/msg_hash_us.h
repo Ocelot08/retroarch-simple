@@ -33935,7 +33935,7 @@ MSG_HASH(
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_SETUP_LISTING,
-   "Finding cores..."
+   "Finding your games and the cores that run them. You can also add cores later in Downloads > Cores."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SIMPLE_HOME_OWN,

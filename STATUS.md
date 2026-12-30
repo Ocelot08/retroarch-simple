@@ -33,7 +33,8 @@ from it was not tried.
   the background, once the scan has ended if one is running. It is left out
   when no games were found.
 - **The Cores page's headline** follows what it is doing: "Scanning
-  folders...", then "Download your cores". With every core already there, or no
+  folders...", then "Download your cores". The text under the first says
+  cores can be added later in Downloads > Cores. With every core already there, or no
   games found, it is still "Cores for your games".
 - **D-pad and RetroArch button**: in portrait, the D-pad's touch area ended
   past the button on 14 system gamepads, so a touch there pressed both. Its

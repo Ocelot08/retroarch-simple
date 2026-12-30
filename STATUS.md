@@ -1,6 +1,6 @@
 # Status of the menu redesign
 
-Updated 29 Dec 2026. Branch `claude/nice-johnson-2sqx2f`. Update this file
+Updated 30 Dec 2026. Branch `claude/nice-johnson-2sqx2f`. Update this file
 when work lands; `CLAUDE.md` has the rules, `docs/menu-redesign/` the detail.
 
 ## Built
@@ -25,6 +25,26 @@ installed: it scanned 1,909 files, found the same 370 games in 10 systems,
 and changed no list. With every core already there, its Cores step says
 "Continue" in place of "I'll do it later" (after 0.1.0). Downloading cores
 from it was not tried.
+
+## Done on 30 Dec
+
+- **Quick Setup asks about box art**: a new step after Cores and the BIOS
+  reminder, so five steps. Yes starts Box Art's "Download for all systems" in
+  the background, once the scan has ended if one is running. It is left out
+  when no games were found.
+- **The Cores page's headline** follows what it is doing: "Scanning
+  folders...", then "Download your cores". With every core already there, or no
+  games found, it is still "Cores for your games".
+- **D-pad and RetroArch button**: in portrait, the D-pad's touch area ended
+  past the button on 14 system gamepads, so a touch there pressed both. Its
+  right side is shorter; the directions are the same. A gamepad already on a
+  phone keeps the old area until Reset Gamepad.
+- **Progress messages** are see-through in Simple's menu, so the rows behind
+  them can be read. In a game, and in the other menus, they are as before.
+
+Quick Setup's steps and the D-pad's areas were checked on the Mac. Not yet
+seen on a phone: the see-through messages, and box art downloading from Quick
+Setup.
 
 ## Done on the night of 28 to 29 Dec
 

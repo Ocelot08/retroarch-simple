@@ -1670,6 +1670,13 @@ static int gfx_widgets_draw_indicator(
    return width;
 }
 
+/* Of a message's background; its text and icon stay solid */
+static float gfx_widgets_msg_bg_alpha(const dispgfx_widget_t *p_dispwidget,
+      float alpha)
+{
+   return p_dispwidget->msg_queue_see_through ? alpha * 0.6f : alpha;
+}
+
 static void gfx_widgets_draw_task_msg(
       dispgfx_widget_t *p_dispwidget,
       gfx_display_t *p_disp,
@@ -1690,6 +1697,7 @@ static void gfx_widgets_draw_task_msg(
    unsigned msg_queue_height         = p_dispwidget->msg_queue_height;
    unsigned text_color;
    unsigned bar_width;
+   unsigned bg_skip                  = 0;
 
    unsigned rect_margin;
    unsigned rect_x;
@@ -1763,13 +1771,22 @@ static void gfx_widgets_draw_task_msg(
             );
    }
 
-   gfx_display_set_alpha(msg_queue_current_background, msg->alpha);
-   gfx_display_draw_quad(
+   /* Not under the progress bar when that is see-through too */
+   if (     p_dispwidget->msg_queue_see_through
+         && !(msg->flags & DISPWIDG_FLAG_TASK_FINISHED)
+         && (msg->task_progress >= 0)
+         && (msg->task_progress <= 100))
+      bg_skip  = bar_width;
+
+   gfx_display_set_alpha(msg_queue_current_background,
+         gfx_widgets_msg_bg_alpha(p_dispwidget, msg->alpha));
+   if (bg_skip < rect_width)
+      gfx_display_draw_quad(
          p_disp,
          userdata,
          video_dims,
-         rect_x + rect_margin, rect_y,
-         VIDEO_SCALE_PACK(rect_width, rect_height),
+         rect_x + rect_margin + bg_skip, rect_y,
+         VIDEO_SCALE_PACK(rect_width - bg_skip, rect_height),
          video_dims,
          msg_queue_current_background,
          NULL
@@ -1782,7 +1799,8 @@ static void gfx_widgets_draw_task_msg(
    {
       msg_queue_current_progress = msg_queue_task_progress;
 
-      gfx_display_set_alpha(msg_queue_current_progress, msg->alpha);
+      gfx_display_set_alpha(msg_queue_current_progress,
+            gfx_widgets_msg_bg_alpha(p_dispwidget, msg->alpha));
       gfx_display_draw_quad(
             p_disp,
             userdata,
@@ -1940,7 +1958,8 @@ static void gfx_widgets_draw_regular_msg(
 
    gfx_display_set_alpha(msg_queue_info, msg->alpha);
    gfx_display_set_alpha(p_dispwidget->pure_white, msg->alpha);
-   gfx_display_set_alpha(p_dispwidget->msg_queue_bg, msg->alpha);
+   gfx_display_set_alpha(p_dispwidget->msg_queue_bg,
+         gfx_widgets_msg_bg_alpha(p_dispwidget, msg->alpha));
 
    /* Background */
    rect_width  = p_dispwidget->simple_widget_padding + msg->width + p_dispwidget->msg_queue_icon_size_x;
@@ -2966,6 +2985,9 @@ static void gfx_widgets_frame_state(void *data)
    if (p_dispwidget->current_msgs_size)
    {
       unsigned alt_slot = 0;
+
+      p_dispwidget->msg_queue_see_through =
+         (video_info->menu.flags & VIDEO_MENU_FLAG_SIMPLE_ALIVE) != 0;
 
       for (i = 0; i < p_dispwidget->current_msgs_size; i++)
       {

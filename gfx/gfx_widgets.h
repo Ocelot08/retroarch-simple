@@ -369,6 +369,7 @@ typedef struct dispgfx_widget
    float last_scale_factor;
    float backdrop_orig[16];
    float msg_queue_bg[16];
+   bool msg_queue_see_through; /* the menu is read behind the messages */
    float pure_white[16];
 #ifdef HAVE_TRANSLATE
    unsigned ai_service_overlay_dims;

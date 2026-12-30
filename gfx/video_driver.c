@@ -7590,6 +7590,8 @@ void video_driver_build_info(video_frame_info_t *video_info)
          video_info->menu.flags |= VIDEO_MENU_FLAG_SAVESTATE_THUMBNAIL_ENABLE;
       if (settings->bools.menu_show_sublabels)
          video_info->menu.flags |= VIDEO_MENU_FLAG_SHOW_SUBLABELS;
+      if (string_is_equal(menu_driver_ident(), "simple"))
+         video_info->menu.flags |= VIDEO_MENU_FLAG_SIMPLE_ALIVE;
    }
    else
 #endif

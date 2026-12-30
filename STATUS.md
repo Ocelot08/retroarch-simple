@@ -28,6 +28,9 @@ from it was not tried.
 
 ## Done on 30 Dec
 
+Release 0.2.0 has all of this. README's Quick Setup pictures are still of the
+four steps before it.
+
 - **Quick Setup asks about box art**: a new step after Cores and the BIOS
   reminder, so five steps. Yes starts Box Art's "Download for all systems" in
   the background, once the scan has ended if one is running. It is left out

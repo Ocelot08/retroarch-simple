@@ -20,21 +20,22 @@ https://github.com/user-attachments/assets/0a1aa0b4-a124-46be-9b94-c8d4189b375e
 
 ### Get started quickly
 
-Quick Setup opens the first time you start the app. It's four short steps:
+Quick Setup opens the first time you start the app. It's five short steps:
 
 1. **Your menu:** touchscreen or controller.
 2. **Your games:** pick a folder, and your games are found and sorted by system.
 3. **Your emulators:** it suggests one (a "core") for each system it found, and
-   downloads any you don't have.
-4. **Play:** your games are ready. If a system needs extra BIOS files, it tells
-   you first.
+   downloads any you don't have. If a system needs extra BIOS files, it tells
+   you.
+4. **Your box art:** download covers for your games, or keep it clean.
+5. **Play:** your games are ready.
 
 <table>
   <tr>
-    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup.png" width="180" alt="Step 1: What kind of menu layout? Touchscreen or Controller"><br>1. Your menu</td>
-    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup-games.png" width="180" alt="Step 2: Where are your games? Choose games folder"><br>2. Your games</td>
-    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup-cores.png" width="180" alt="Step 3: Cores for your games, a suggested core for each system found, with Download 5 cores and I'll do it later"><br>3. Your emulators</td>
-    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup-done.png" width="180" alt="Step 4: You're all set, 370 games in 10 systems are ready to play"><br>4. Play</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup.png" width="180" alt="What kind of menu layout? Touchscreen or Controller"><br>Your menu</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup-games.png" width="180" alt="Where are your games? Choose games folder"><br>Your games</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup-cores.png" width="180" alt="Cores for your games, a suggested core for each system found, with Download 5 cores and I'll do it later"><br>Your emulators</td>
+    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup-done.png" width="180" alt="You're all set, 370 games in 10 systems are ready to play"><br>Play</td>
   </tr>
 </table>
 

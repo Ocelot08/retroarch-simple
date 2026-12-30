@@ -55,6 +55,7 @@ installs over the last build, and `test_simple_menu.sh` passes with it.
 
 Seen on the phone: Quick Setup's steps and scanning text, the see-through
 messages and Touch Layout's texts. The D-pad's areas were checked on the Mac.
+Not yet checked on a phone: box art downloading from Quick Setup.
 
 ## Done on the night of 28 to 29 Dec
 

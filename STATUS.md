@@ -28,8 +28,8 @@ from it was not tried.
 
 ## Done on 30 Dec
 
-Release 0.2.0 has all of this. README's Quick Setup pictures are still of the
-four steps before it.
+Release 0.2.0 has all of this, built from `710949fc57`. On the phone it
+installs over the last build, and `test_simple_menu.sh` passes with it.
 
 - **Quick Setup asks about box art**: a new step after Cores and the BIOS
   reminder, so five steps. Yes starts Box Art's "Download for all systems" in
@@ -53,9 +53,8 @@ four steps before it.
 - Loading a gamepad whose file is gone no longer copies a path onto itself,
   which stopped the Mac build.
 
-Quick Setup's steps, the D-pad's areas, Touch Layout's texts and the header's
-tap area were checked on the Mac. Not yet seen on a phone: those texts, the
-see-through messages, and box art downloading from Quick Setup.
+Seen on the phone: Quick Setup's steps and scanning text, the see-through
+messages and Touch Layout's texts. The D-pad's areas were checked on the Mac.
 
 ## Done on the night of 28 to 29 Dec
 

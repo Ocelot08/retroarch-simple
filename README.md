@@ -32,10 +32,11 @@ Quick Setup opens the first time you start the app. It's five short steps:
 
 <table>
   <tr>
-    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup.png" width="180" alt="What kind of menu layout? Touchscreen or Controller"><br>Your menu</td>
-    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup-games.png" width="180" alt="Where are your games? Choose games folder"><br>Your games</td>
-    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup-cores.png" width="180" alt="Cores for your games, a suggested core for each system found, with Download 5 cores and I'll do it later"><br>Your emulators</td>
-    <td align="center" width="25%"><img src="docs/simple-menu/quick-setup-done.png" width="180" alt="You're all set, 370 games in 10 systems are ready to play"><br>Play</td>
+    <td align="center" width="20%"><img src="docs/simple-menu/quick-setup.png" width="150" alt="What kind of menu layout? Touchscreen or Controller"><br>Your menu</td>
+    <td align="center" width="20%"><img src="docs/simple-menu/quick-setup-games.png" width="150" alt="Where are your games? Choose games folder"><br>Your games</td>
+    <td align="center" width="20%"><img src="docs/simple-menu/quick-setup-cores.png" width="150" alt="Download your cores, a suggested core for each system found, with Download 5 cores and I'll do it later"><br>Your emulators</td>
+    <td align="center" width="20%"><img src="docs/simple-menu/quick-setup-art.png" width="150" alt="Do you want box art? Gimme that art, or No, keep it clean"><br>Your box art</td>
+    <td align="center" width="20%"><img src="docs/simple-menu/quick-setup-done.png" width="150" alt="You're all set, 10 games in 5 systems are ready to play"><br>Play</td>
   </tr>
 </table>
 

@@ -24,7 +24,7 @@ Quick Setup was run through on the phone (29 Dec) with cores already
 installed: it scanned 1,909 files, found the same 370 games in 10 systems,
 and changed no list. With every core already there, its Cores step says
 "Continue" in place of "I'll do it later" (after 0.1.0). Downloading cores
-from it was not tried.
+from it worked on the phone on 30 Dec.
 
 ## Done on 30 Dec
 
@@ -130,7 +130,7 @@ menu, a game's menu, the layout editor (left with Cancel) and Close Game.
 ## To test on the phone
 
 - Quick Setup: Android's folder picker, the scan of a real folder, fetching
-  the databases, downloading the cores, and Cancel by finger.
+  the databases, and Cancel by finger.
 - The suggested cores **azahar** (3DS) and **armsx2** (PlayStation 2): that
   each downloads, is marked as downloaded, and starts a game.
 - The system gamepads: that a game of each system starts on its own, and the

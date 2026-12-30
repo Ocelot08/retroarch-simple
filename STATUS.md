@@ -57,6 +57,12 @@ Seen on the phone: Quick Setup's steps and scanning text, the see-through
 messages and Touch Layout's texts. The D-pad's areas were checked on the Mac.
 Not yet checked on a phone: box art downloading from Quick Setup.
 
+Release 0.2.1 adds two changes:
+
+- Saving changes for a game or a core keeps which controller, mouse and
+  keyboard each player uses. Checked on the Mac without a real controller.
+- The dot under letters such as ệ is larger.
+
 ## Done on the night of 28 to 29 Dec
 
 Pushed 29 Dec. Checked in a Mac build against the build before. On
@@ -154,14 +160,7 @@ damaged, and a core that needs no game.
   orange, blue and green.
 - In Gamepad Mode, Quick Setup's cards are cut off at the bottom of the menu.
 - `configuration.c` has one check of `menu_layout` that does not look at the
-  menu driver. It was left alone, as that file has the change below.
-
-## Not committed, on Nick's Mac
-
-Leave these alone until Nick says otherwise:
-
-- `configuration.c`: keeps which controller a player uses.
-- `simple_fonts/WorkSans-Light.ttf`: a larger dot under letters such as ệ.
+  menu driver.
 
 ## Next
 

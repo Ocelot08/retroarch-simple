@@ -28,15 +28,13 @@ grey (`simple_art_draw`, `simple_band_fade`). Still to do:
 
 | Feature | Notes |
 |---|---|
-| The rest of "Keeping changes" in `ia-v2.md` | The question on Game Options, the banner, Ask Before Keeping Changes. Shaders and which controller a player uses are not asked about |
+| The rest of "Keeping changes" in `ia-v2.md` | The question on Game Options, the banner, Ask Before Keeping Changes. Shaders are not asked about |
 | Box art beyond Home, the rest of the animation | See `plan.md` |
 | The rest of Quick Setup, and its words | See `quick-setup-plan.md` |
 | Games' START HERE copy | A placeholder in `msg_hash_us.h`, for Nick |
 
 ## Small fixes
 
-- The dot under letters such as ệ is faint: Work Sans Light draws it half the
-  size of a full stop.
 - Indic scripts show as boxes: no fallback font has them.
 - A note with Hebrew or Arabic is drawn whole, so its Latin part, as in the
   Language row, loses the notes' letter spacing.

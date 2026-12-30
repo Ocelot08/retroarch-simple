@@ -128,9 +128,5 @@ The designs are in Nick's Figma file "Testing-MCP", on the Retroarch page
   with, so each build installs over the last. Without it a build falls
   back to the machine's own debug key and will not install over the
   phone's RetroArch Simple. Never commit it.
-- Two uncommitted changes on the Mac, kept out on purpose until Nick
-  decides: `configuration.c` (a controller fix, not yet tested in a game)
-  and `pkg/android/phoenix/simple_fonts/WorkSans-Light.ttf` (a larger dot
-  under letters such as ệ). Bring them over as files if wanted.
 - The phone keeps RetroArch Simple's data in `RetroArch` in its storage; nothing
   of it is on the computer.
